@@ -1,0 +1,7 @@
+-- Test user migration disabled
+-- To create a test user, use the registration endpoint:
+-- POST /api/auth/register
+-- Body: {"username":"testuser","email":"test@example.com","password":"Test@1234"}
+-- Then login with:
+-- POST /api/auth/login
+-- Body: {"usernameOrEmail":"testuser","password":"Test@1234"}

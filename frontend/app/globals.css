@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Animation for login prompt notification */
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+/* Weather Animation Keyframes */
+
+/* Sun animations */
+@keyframes pulse-slow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.9; }
+}
+
+@keyframes spin-slow {
+  from { transform: translate(-50%, -100%) rotate(0deg); }
+  to { transform: translate(-50%, -100%) rotate(360deg); }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 20s linear infinite;
+}
+
+/* Cloud animations */
+@keyframes cloud-slow {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(120vw); }
+}
+
+@keyframes cloud-medium {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(120vw); }
+}
+
+@keyframes cloud-fast {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(120vw); }
+}
+
+.animate-cloud-slow {
+  animation: cloud-slow 40s linear infinite;
+}
+
+.animate-cloud-medium {
+  animation: cloud-medium 25s linear infinite;
+}
+
+.animate-cloud-fast {
+  animation: cloud-fast 12s linear infinite;
+}
+
+/* Floating animation for sparse clouds */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-10px) translateX(20px); }
+}
+
+@keyframes float-medium {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-15px) translateX(-15px); }
+}
+
+.animate-float-slow {
+  animation: float-slow 8s ease-in-out infinite;
+}
+
+.animate-float-medium {
+  animation: float-medium 6s ease-in-out infinite;
+}
+
+/* Rain animation */
+@keyframes rain {
+  0% { transform: translateY(-20px); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(200px); opacity: 0.3; }
+}
+
+@keyframes rain-fast {
+  0% { transform: translateY(-20px) rotate(15deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(200px) rotate(15deg); opacity: 0.3; }
+}
+
+.animate-rain {
+  animation: rain 1s linear infinite;
+}
+
+.animate-rain-fast {
+  animation: rain-fast 0.5s linear infinite;
+}
+
+/* Snow animation */
+@keyframes snow {
+  0% { 
+    transform: translateY(-20px) rotate(0deg) translateX(0); 
+    opacity: 0; 
+  }
+  10% { opacity: 1; }
+  100% { 
+    transform: translateY(200px) rotate(360deg) translateX(30px); 
+    opacity: 0.5; 
+  }
+}
+
+.animate-snow {
+  animation: snow 5s linear infinite;
+}
+
+/* Star twinkle animation */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.animate-twinkle {
+  animation: twinkle 2s ease-in-out infinite;
+}
+
+/* Shooting star animation */
+@keyframes shooting-star {
+  0% { 
+    transform: translateX(0) translateY(0) rotate(-45deg); 
+    opacity: 1; 
+  }
+  70% { opacity: 1; }
+  100% { 
+    transform: translateX(200px) translateY(200px) rotate(-45deg); 
+    opacity: 0; 
+  }
+}
+
+.animate-shooting-star {
+  animation: shooting-star 3s ease-out infinite;
+  animation-delay: 2s;
+}
+
+/* Lightning animation */
+@keyframes lightning {
+  0%, 9%, 11%, 29%, 31%, 100% { opacity: 0; }
+  10%, 30% { opacity: 1; }
+}
+
+@keyframes lightning-flash {
+  0%, 9%, 11%, 29%, 31%, 100% { background-color: transparent; }
+  10%, 30% { background-color: rgba(255, 255, 255, 0.1); }
+}
+
+.animate-lightning {
+  animation: lightning 4s ease-in-out infinite;
+}
+
+.animate-lightning-flash {
+  animation: lightning-flash 4s ease-in-out infinite;
+}
+
+/* Fog animation */
+@keyframes fog {
+  0% { transform: translateX(-100%); opacity: 0; }
+  50% { opacity: 0.6; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+
+.animate-fog {
+  animation: fog 10s ease-in-out infinite;
+}
+
+/* Wind line animation */
+@keyframes wind-line {
+  0% { transform: translateX(0); opacity: 0; }
+  20% { opacity: 0.5; }
+  80% { opacity: 0.5; }
+  100% { transform: translateX(250%); opacity: 0; }
+}
+
+.animate-wind-line {
+  animation: wind-line 2s ease-out infinite;
+}

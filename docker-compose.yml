@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: weathercast-postgres
+    environment:
+      POSTGRES_DB: weathercast
+      POSTGRES_USER: weathercast_user
+      POSTGRES_PASSWORD: weathercast_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weathercast_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: weathercast-backend:latest
+    container_name: weathercast-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://weathercast-postgres:5432/weathercast
+      SPRING_DATASOURCE_USERNAME: weathercast_user
+      SPRING_DATASOURCE_PASSWORD: weathercast_password
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-this-in-production}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: weathercast-frontend:latest
+    container_name: weathercast-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
