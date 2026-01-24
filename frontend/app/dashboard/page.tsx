@@ -149,21 +149,20 @@ export default function DashboardPage() {
     console.log("fetchWeatherByGeolocation called");
     try {
       // Try IP-based geolocation first (no permission required)
-      const ipResponse = await fetch(
-        "http://ip-api.com/json/?fields=lat,lon,status",
-      );
+      // Using ipapi.co which supports HTTPS (required for production)
+      const ipResponse = await fetch("https://ipapi.co/json/");
       const ipData = await ipResponse.json();
 
-      if (ipData.status === "success" && ipData.lat && ipData.lon) {
+      if (!ipData.error && ipData.latitude && ipData.longitude) {
         console.log(
           "IP geolocation success, fetching weather for coords:",
-          ipData.lat,
-          ipData.lon,
+          ipData.latitude,
+          ipData.longitude,
         );
         const data = await dashboardService.getDashboardByCoords(
           authToken,
-          ipData.lat,
-          ipData.lon,
+          ipData.latitude,
+          ipData.longitude,
         );
         setDashboard(data);
         setWeather(data.weather);
@@ -242,20 +241,18 @@ export default function DashboardPage() {
   const fetchWeatherForGuest = async () => {
     setWeatherLoading(true);
     try {
-      // Try IP-based geolocation first
-      const ipResponse = await fetch(
-        "http://ip-api.com/json/?fields=lat,lon,city,status",
-      );
+      // Try IP-based geolocation first (using HTTPS ipapi.co for production)
+      const ipResponse = await fetch("https://ipapi.co/json/");
       const ipData = await ipResponse.json();
 
-      if (ipData.status === "success" && ipData.lat && ipData.lon) {
+      if (!ipData.error && ipData.latitude && ipData.longitude) {
         // Fetch current weather and forecast in parallel
         const [weatherResponse, forecastResponse] = await Promise.all([
           fetch(
-            `https://api.openweathermap.org/data/2.5/weather?lat=${ipData.lat}&lon=${ipData.lon}&units=metric&appid=${process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY}`,
+            `https://api.openweathermap.org/data/2.5/weather?lat=${ipData.latitude}&lon=${ipData.longitude}&units=metric&appid=${process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY}`,
           ),
           fetch(
-            `https://api.openweathermap.org/data/2.5/forecast?lat=${ipData.lat}&lon=${ipData.lon}&units=metric&appid=${process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY}`,
+            `https://api.openweathermap.org/data/2.5/forecast?lat=${ipData.latitude}&lon=${ipData.longitude}&units=metric&appid=${process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY}`,
           ),
         ]);
 
@@ -292,8 +289,8 @@ export default function DashboardPage() {
           const guestWeather: WeatherData = {
             city: data.name || ipData.city || "Unknown",
             country: data.sys?.country || "",
-            latitude: ipData.lat,
-            longitude: ipData.lon,
+            latitude: ipData.latitude,
+            longitude: ipData.longitude,
             temperature: Math.round(data.main.temp),
             feelsLike: Math.round(data.main.feels_like),
             humidity: data.main.humidity,
