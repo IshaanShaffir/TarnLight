@@ -19,4 +19,5 @@ COPY --from=builder /build/target/weathercast-backend-*.jar app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Dspring.profiles.active=${SPRING_PROFILES_ACTIVE:-prod}", "-jar", "app.jar"]
+# Spring Boot automatically reads SPRING_PROFILES_ACTIVE env var
+ENTRYPOINT ["java", "-jar", "app.jar"]
