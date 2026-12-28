@@ -19,6 +19,9 @@
 
 html {
   background: var(--ground);
+  /* Everything is sized in rem, so big screens get bigger panels instead of empty edges.
+     The height counts too, so the first view still fits on very wide screens. */
+  font-size: clamp(1rem, min(0.5rem + 0.55vw, 1.85svh), 1.5rem);
 }
 
 body {
@@ -74,8 +77,82 @@ dialog::backdrop {
 }
 
 @utility btn-quiet {
-  background: var(--color-lift);
+  /* The dark layer keeps the label readable with the sun or moon behind it. */
+  background: linear-gradient(var(--color-lift) 0 0), rgb(8 17 27 / 0.5);
   &:hover:not(:disabled) {
-    background: rgb(246 243 236 / 0.16);
+    background:
+      linear-gradient(rgb(246 243 236 / 0.16) 0 0), rgb(8 17 27 / 0.5);
+  }
+}
+
+/* A panel over the sky. Its border is lit from wherever the sun or moon is. */
+@utility frame {
+  position: relative;
+  border-radius: 1.25rem;
+  background: rgb(8 17 27 / 0.68);
+  box-shadow: 0 1.25rem 3rem -1.5rem rgb(0 0 0 / 0.6);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      var(--light-angle, 200deg),
+      var(--light, rgb(246 243 236 / 0.6)),
+      rgb(246 243 236 / 0.14) 38%,
+      rgb(246 243 236 / 0.08)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+@property --light-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 200deg;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+    scale: 0.97;
+  }
+}
+
+@keyframes wave {
+  to {
+    translate: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 80ms);
+  }
+
+  /* Further down the page, panels arrive as you scroll to them. */
+  @supports (animation-timeline: view()) {
+    .rise-in-view {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+
+  .wave {
+    animation: wave 7s linear infinite;
+  }
+
+  .glide {
+    transition:
+      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      rotate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }

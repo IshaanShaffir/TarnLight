@@ -38,6 +38,7 @@ export interface Moment {
 }
 
 export interface Day {
+  /** Around midday, so it falls on the right date even when the clocks change. */
   time: number;
   code: number;
   high: number;
@@ -167,8 +168,9 @@ export function parseForecast(data: ForecastResponse): Forecast {
   return {
     timeZone: data.timezone,
     moments: [now, ...upcoming],
-    days: daily.time.map((time, i) => ({
-      time,
+    // Open-Meteo counts midnights with one fixed offset, an hour out after a clock change.
+    days: daily.time.map((midnight, i) => ({
+      time: midnight + 12 * 3600,
       code: daily.weather_code[i],
       high: daily.temperature_2m_max[i],
       low: daily.temperature_2m_min[i],

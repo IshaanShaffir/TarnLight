@@ -70,15 +70,29 @@ function approach(from: SkyState, to: SkyState, t: number): SkyState {
   ) as unknown as SkyState;
 }
 
-export function Sky({ state }: { state: SkyState }) {
+export function Sky({
+  state,
+  scene = "",
+}: {
+  state: SkyState;
+  /** Changes when the view jumps somewhere new, which sends the clouds rushing past. */
+  scene?: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const target = useRef(state);
   const wake = useRef(() => {});
+  const rush = useRef(0);
 
   useEffect(() => {
     target.current = state;
     wake.current();
   }, [state]);
+
+  const lastScene = useRef(scene);
+  useEffect(() => {
+    if (scene !== lastScene.current) rush.current = 1;
+    lastScene.current = scene;
+  }, [scene]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -117,6 +131,14 @@ export function Sky({ state }: { state: SkyState }) {
     let visible = true;
     let nextFlash = 3;
     let flash = 0;
+    const look = [0, 0];
+    const aim = [0, 0];
+    let lift = 0;
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      aim[0] = (event.clientX / innerWidth) * 2 - 1;
+      aim[1] = (event.clientY / innerHeight) * 2 - 1;
+    };
 
     const draw = (now: number) => {
       frame = 0;
@@ -127,9 +149,22 @@ export function Sky({ state }: { state: SkyState }) {
       if (still) {
         shown = target.current;
       } else {
-        shown = approach(shown, target.current, 1 - Math.exp(-dt * 7));
+        // After a jump to another city the sky changes more slowly, so you can watch it.
+        const pace = 7 - 5 * rush.current;
+        shown = approach(shown, target.current, 1 - Math.exp(-dt * pace));
         clock += dt;
-        travel -= dt * (0.006 + shown.drift * 0.05);
+        travel -=
+          dt *
+          (0.006 +
+            shown.drift * 0.05 +
+            rush.current * (shown.drift < 0 ? -1.4 : 1.4));
+        rush.current *= Math.exp(-dt * 2);
+        const ease = 1 - Math.exp(-dt * 3);
+        look[0] += (aim[0] - look[0]) * ease;
+        look[1] += (aim[1] - look[1]) * ease;
+        lift +=
+          (Math.min(scrollY / innerHeight, 1.2) * 0.2 - lift) *
+          (1 - Math.exp(-dt * 8));
         // Soft, widely spaced glows inside the cloud rather than strobing.
         flash *= Math.exp(-dt * 3.5);
         if (target.current.storm && clock > nextFlash) {
@@ -146,6 +181,8 @@ export function Sky({ state }: { state: SkyState }) {
       gl.uniform2f(at("resolution"), canvas.width, canvas.height);
       gl.uniform1f(at("base"), BASE);
       gl.uniform1f(at("clock"), clock);
+      gl.uniform1f(at("lift"), lift);
+      gl.uniform2f(at("look"), look[0], look[1]);
       gl.uniform1f(at("travel"), travel);
       gl.uniform1f(at("flash"), flash);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -186,6 +223,7 @@ export function Sky({ state }: { state: SkyState }) {
     sizes.observe(canvas);
     sightings.observe(canvas);
     document.addEventListener("visibilitychange", resume);
+    addEventListener("pointermove", onPointer, { passive: true });
     stillness.addEventListener("change", resume);
 
     return () => {
@@ -194,6 +232,7 @@ export function Sky({ state }: { state: SkyState }) {
       sizes.disconnect();
       sightings.disconnect();
       document.removeEventListener("visibilitychange", resume);
+      removeEventListener("pointermove", onPointer);
       stillness.removeEventListener("change", resume);
     };
   }, []);

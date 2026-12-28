@@ -14,8 +14,8 @@ export function Week({
   const show = (celsius: number) => degrees(celsius, prefs.temperatureUnit);
 
   return (
-    <section>
-      <h2 className="mb-3 text-xl font-semibold">This week</h2>
+    <section className="frame p-5">
+      <h2 className="mb-2 text-lg font-semibold">This week</h2>
       <table className="w-full tabular-nums">
         <thead className="sr-only">
           <tr>
@@ -32,7 +32,7 @@ export function Week({
             const { kind, label } = condition(day.code);
             return (
               <tr key={day.time} className="border-t border-line">
-                <th scope="row" className="py-3 pr-3 text-left font-medium">
+                <th scope="row" className="py-2.5 pr-3 text-left font-medium">
                   {i === 0 ? "Today" : weekday(day.time, timeZone)}
                 </th>
                 <td className="pr-2" title={label}>
@@ -47,7 +47,7 @@ export function Week({
                 <td aria-hidden className="w-2/5 px-3">
                   <div className="relative h-1.5 rounded-full bg-lift">
                     <div
-                      className="absolute inset-y-0 rounded-full bg-sun"
+                      className="absolute inset-y-0 rounded-full bg-sun transition-[left,width] duration-700"
                       style={{
                         left: `${((day.low - coldest) / span) * 100}%`,
                         width: `max(0.375rem, ${((day.high - day.low) / span) * 100}%)`,

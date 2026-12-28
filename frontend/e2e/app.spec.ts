@@ -206,6 +206,34 @@ test("a failed location lookup still lands on a city", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "London" })).toBeVisible();
 });
 
+test("the globe takes you to the city you click", async ({ page }) => {
+  await remember(page, { place: LISBON });
+  await page.goto("/");
+  const globe = page.getByRole("img", { name: /^A globe/ });
+  await globe.scrollIntoViewIfNeeded();
+  const box = await globe.boundingBox();
+  if (!box) throw new Error("The globe has no size");
+  // The view is centred on Lisbon, which puts London up and a little to the right.
+  const radius = Math.min(box.width, box.height) * 0.45;
+  await globe.click({
+    position: {
+      x: box.width / 2 + 0.0976 * radius,
+      y: box.height / 2 - 0.226 * radius,
+    },
+  });
+  await expect(page.getByRole("heading", { name: "London" })).toBeVisible();
+});
+
+test("the globe can pick a city for you", async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await remember(page, { place: LISBON });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Surprise me" }).click();
+  await expect(page.getByRole("heading", { name: "Tokyo" })).toBeVisible();
+});
+
 test("a forecast failure can be retried", async ({ page }) => {
   await remember(page, { place: LISBON });
   await page.route("**/v1/forecast?*", (route) =>

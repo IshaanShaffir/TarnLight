@@ -7,7 +7,8 @@ export const fragmentShader = `
 precision highp float;
 
 uniform vec2 resolution;
-uniform float clock, travel, base;
+uniform float clock, travel, base, lift;
+uniform vec2 look;
 uniform vec3 zenith, middle, horizon, ground, cloudLit, cloudShade;
 uniform vec2 sun, moon;
 uniform float phase, daylight, stars, cloud, drift, rain, snow, fog, frost, flash;
@@ -69,6 +70,8 @@ float snowLayer(vec2 p, float scale, float speed, float seed) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / resolution;
+  // Scrolling tilts the camera down, so the land rises
+  uv.y -= lift;
   float aspect = resolution.x / resolution.y;
   float up = (uv.y - base) / (1.0 - base);
   // Work in units of sky height so the scene keeps its proportions on any screen.
@@ -90,12 +93,25 @@ void main() {
     color += glow * stars * (0.55 + 0.45 * sin(clock * (0.6 + r) + r * 80.0)) * smoothstep(0.02, 0.35, up);
   }
 
+  // Now and then, a shooting star
+  float turn = floor(clock / 11.0);
+  float burn = fract(clock / 11.0) * 11.0;
+  if (stars > 0.5 && burn < 0.9 && up > 0.0) {
+    vec2 from = vec2((0.35 + 0.55 * hash(turn)) * aspect / (1.0 - base), 0.6 + 0.35 * hash(turn + 5.0));
+    vec2 way = normalize(vec2(hash(turn + 9.0) - 0.5, -0.32));
+    vec2 rel = scene - from;
+    float along = dot(rel, way) - burn * 0.75;
+    float off = abs(dot(rel, vec2(-way.y, way.x)));
+    color += smoothstep(-0.26, 0.0, along) * step(along, 0.0) * smoothstep(0.0035, 0.0, off)
+           * smoothstep(0.9, 0.3, burn) * stars;
+  }
+
   // Clouds, on a flat layer that recedes to the horizon
   float veil = 0.0;
   vec3 cloudColor = cloudShade;
   if (up > 0.0) {
     float depth = 1.0 / (up + 0.32);
-    vec2 q = vec2((scene.x - 0.5 * aspect) * depth * 0.9 + travel, depth * 2.1 + clock * 0.004);
+    vec2 q = vec2((scene.x - 0.5 * aspect + look.x * 0.03) * depth * 0.9 + travel, depth * 2.1 + clock * 0.004);
     float shape = fbm(q * 1.35);
     float edge = mix(0.74, 0.2, cloud);
     veil = smoothstep(edge, edge + 0.3, shape) * smoothstep(0.02, 0.12, cloud);
@@ -128,7 +144,8 @@ void main() {
   vec3 sunColor = mix(vec3(1.0, 0.5, 0.24), vec3(1.0, 0.93, 0.8), smoothstep(0.0, 0.35, sun.y));
   float clearness = 1.0 - cloud * 0.72;
   color += sunColor * exp(-away * 3.0) * 0.5 * sunUp * clearness;
-  color += sunColor * exp(-away * 11.0) * 0.75 * sunUp * clearness;
+  // Blended, not added: adding clips the blue first and leaves a green ring.
+  color = mix(color, mix(sunColor, vec3(1.0, 0.985, 0.94), smoothstep(0.1, 0.5, sun.y) * 0.8), min(exp(-away * 11.0) * 1.35, 1.0) * sunUp * clearness);
   color = mix(color, mix(sunColor, vec3(1.0, 0.985, 0.94), smoothstep(0.1, 0.5, sun.y) * 0.8), smoothstep(0.044, 0.034, away) * sunUp * (1.0 - smoothstep(0.75, 1.0, cloud)));
 
   color = mix(color, cloudColor, veil * 0.94);
@@ -138,8 +155,8 @@ void main() {
   float px = 1.5 / resolution.y;
   for (int i = 0; i < 4; i++) {
     float n = float(i);
-    float x = scene.x * (1.1 + n * 0.35) + n * 17.0;
-    float height = base + (0.12 - n * 0.055) + (ridge(x * (2.2 - n * 0.35), n * 31.0) - 0.48) * (0.2 - n * 0.032);
+    float x = (scene.x + look.x * (0.012 + n * 0.022)) * (1.1 + n * 0.35) + n * 17.0;
+    float height = base + look.y * n * 0.006 - lift * n * 0.12 + (0.12 - n * 0.055) + (ridge(x * (2.2 - n * 0.35), n * 31.0) - 0.48) * (0.2 - n * 0.032);
     vec3 rock = mix(mix(horizon, middle, 0.45) * 0.72, ground, 0.3 + n * 0.233);
     // Snow lies thickest along the ridges and breaks up into gullies below them
     float snowline = height - 0.012 - 0.07 * fbm(vec2(x * 11.0, uv.y * 9.0 + n));
