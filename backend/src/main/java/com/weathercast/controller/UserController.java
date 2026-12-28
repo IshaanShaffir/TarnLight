@@ -83,7 +83,7 @@ public class UserController {
         log.debug("Deleting account for user: {}", userDetails.getUsername());
         String password = request.get("password");
         if (password == null || password.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Password is required"));
+            return ResponseEntity.badRequest().body(Map.of("message", "Password is required"));
         }
         userService.deleteAccount(userDetails.getUsername(), password);
         return ResponseEntity.ok(Map.of("message", "Account deleted successfully"));

@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.AuthResponse;
 import com.weathercast.dto.LoginRequest;
 import com.weathercast.dto.RegisterRequest;
@@ -10,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -32,12 +32,12 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         // Check if username already exists
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new RuntimeException("Username already exists");
+            throw ApiException.conflict("That username is taken");
         }
 
         // Check if email already exists
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already exists");
+            throw ApiException.conflict("That email already has an account");
         }
 
         // Create new user
@@ -49,16 +49,7 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
 
-        // Authenticate the user
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getUsername(),
-                        request.getPassword()
-                )
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        String token = tokenProvider.generateToken(authentication);
+        String token = tokenProvider.generateToken(savedUser.getUsername(), savedUser.getTokenVersion());
 
         return new AuthResponse(token, savedUser.getId(), savedUser.getUsername(), savedUser.getEmail());
     }
@@ -71,12 +62,9 @@ public class AuthService {
                 )
         );
 
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        String token = tokenProvider.generateToken(authentication);
-
-        User user = userRepository.findByUsername(request.getUsernameOrEmail())
-                .or(() -> userRepository.findByEmail(request.getUsernameOrEmail()))
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+        String token = tokenProvider.generateToken(user.getUsername(), user.getTokenVersion());
 
         return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail());
     }

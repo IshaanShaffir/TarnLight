@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.FavouriteLocationDto;
 import com.weathercast.model.FavouriteLocation;
 import com.weathercast.model.User;
@@ -48,13 +49,13 @@ public class FavouriteLocationService {
         // Check max favourites limit
         long count = favouriteRepository.countByUserId(user.getId());
         if (count >= MAX_FAVOURITES) {
-            throw new RuntimeException("Maximum number of favourites (" + MAX_FAVOURITES + ") reached");
+            throw ApiException.conflict("You can save up to " + MAX_FAVOURITES + " places. Remove one to add another.");
         }
 
         // Check if already exists
         if (favouriteRepository.existsByUserIdAndCityAndCountryCode(
                 user.getId(), dto.getCity(), dto.getCountryCode())) {
-            throw new RuntimeException("This location is already in your favourites");
+            throw ApiException.conflict("This place is already saved");
         }
 
         // Get next display order
@@ -82,13 +83,17 @@ public class FavouriteLocationService {
     public FavouriteLocationDto updateFavourite(String username, Long favouriteId, FavouriteLocationDto dto) {
         User user = findUserByUsername(username);
         FavouriteLocation favourite = favouriteRepository.findByIdAndUserId(favouriteId, user.getId())
-                .orElseThrow(() -> new RuntimeException("Favourite not found"));
+                .orElseThrow(() -> ApiException.notFound("Saved place not found"));
 
         if (dto.getDisplayName() != null) {
             favourite.setDisplayName(dto.getDisplayName());
         }
         if (dto.getDisplayOrder() != null) {
             favourite.setDisplayOrder(dto.getDisplayOrder());
+        }
+        if (dto.getLatitude() != null && dto.getLongitude() != null) {
+            favourite.setLatitude(dto.getLatitude());
+            favourite.setLongitude(dto.getLongitude());
         }
 
         favourite = favouriteRepository.save(favourite);
@@ -103,7 +108,7 @@ public class FavouriteLocationService {
     public void deleteFavourite(String username, Long favouriteId) {
         User user = findUserByUsername(username);
         FavouriteLocation favourite = favouriteRepository.findByIdAndUserId(favouriteId, user.getId())
-                .orElseThrow(() -> new RuntimeException("Favourite not found"));
+                .orElseThrow(() -> ApiException.notFound("Saved place not found"));
 
         favouriteRepository.delete(favourite);
         log.info("Deleted favourite location '{}' for user '{}'", favourite.getCity(), username);
@@ -117,7 +122,7 @@ public class FavouriteLocationService {
         User user = findUserByUsername(username);
         FavouriteLocation favourite = favouriteRepository.findByUserIdAndCityAndCountryCode(
                         user.getId(), city, countryCode)
-                .orElseThrow(() -> new RuntimeException("Favourite not found"));
+                .orElseThrow(() -> ApiException.notFound("Saved place not found"));
 
         favouriteRepository.delete(favourite);
         log.info("Deleted favourite location '{}' for user '{}'", city, username);
@@ -159,7 +164,7 @@ public class FavouriteLocationService {
 
     private User findUserByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
     }
 
     private FavouriteLocationDto toDto(FavouriteLocation entity) {

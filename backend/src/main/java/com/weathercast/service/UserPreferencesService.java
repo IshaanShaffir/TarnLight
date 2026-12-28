@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.UserPreferencesDto;
 import com.weathercast.model.User;
 import com.weathercast.model.UserPreferences;
@@ -40,7 +41,7 @@ public class UserPreferencesService {
     @Transactional
     public UserPreferencesDto getPreferencesByUsername(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
         return getPreferences(user.getId());
     }
 
@@ -88,7 +89,7 @@ public class UserPreferencesService {
     @Transactional
     public UserPreferencesDto updatePreferencesByUsername(String username, UserPreferencesDto dto) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
         return updatePreferences(user.getId(), dto);
     }
 
@@ -97,7 +98,7 @@ public class UserPreferencesService {
      */
     private UserPreferences createDefaultPreferences(Long userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + userId));
 
         UserPreferences preferences = UserPreferences.builder()
                 .user(user)

@@ -2,6 +2,7 @@ package com.weathercast.service;
 
 import com.weathercast.client.WeatherApiClient;
 import com.weathercast.dto.WeatherResponse;
+import com.weathercast.exception.ApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -86,8 +87,8 @@ class WeatherServiceTest {
     @Test
     void testSearchCitiesEmptyQuery() {
         // Test & Assertions
-        assertThrows(IllegalArgumentException.class, () -> weatherService.searchCities(""));
-        assertThrows(IllegalArgumentException.class, () -> weatherService.searchCities(null));
+        assertThrows(ApiException.class, () -> weatherService.searchCities(""));
+        assertThrows(ApiException.class, () -> weatherService.searchCities(null));
     }
 
     @Test

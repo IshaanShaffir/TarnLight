@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.ChangePasswordRequest;
 import com.weathercast.dto.UpdateProfileRequest;
 import com.weathercast.dto.UpdateProfileResponse;
@@ -30,7 +31,7 @@ public class UserService {
      */
     public UserProfileDto getProfile(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
         return toProfileDto(user);
     }
 
@@ -40,7 +41,7 @@ public class UserService {
     @Transactional
     public UpdateProfileResponse updateProfile(String username, UpdateProfileRequest request) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         boolean usernameChanged = false;
         String newUsername = username;
@@ -49,7 +50,7 @@ public class UserService {
             // Check if new username is already taken by another user
             if (!request.getUsername().equals(username)) {
                 if (userRepository.existsByUsername(request.getUsername())) {
-                    throw new RuntimeException("Username already taken");
+                    throw ApiException.conflict("That username is taken");
                 }
                 user.setUsername(request.getUsername());
                 newUsername = request.getUsername();
@@ -67,7 +68,7 @@ public class UserService {
         // Generate new token if username changed
         String newToken = null;
         if (usernameChanged) {
-            newToken = jwtTokenProvider.generateTokenForUsername(newUsername);
+            newToken = jwtTokenProvider.generateToken(newUsername, user.getTokenVersion());
             log.info("Generated new token for changed username: {}", newUsername);
         }
 
@@ -80,11 +81,11 @@ public class UserService {
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         // Verify current password
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new RuntimeException("Current password is incorrect");
+            throw ApiException.badRequest("Current password is incorrect");
         }
 
         // Update password
@@ -94,25 +95,16 @@ public class UserService {
     }
 
     /**
-     * Logout from all devices by incrementing token version
+     * Invalidate every token issued so far by incrementing the token version
      */
     @Transactional
     public void logoutAllDevices(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         log.info("Logged out all devices for user: {}", username);
-    }
-
-    /**
-     * Get current token version for a user
-     */
-    public Integer getTokenVersion(String username) {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return user.getTokenVersion();
     }
 
     /**
@@ -121,11 +113,11 @@ public class UserService {
     @Transactional
     public void deleteAccount(String username, String password) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         // Verify password before deletion
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("Password is incorrect");
+            throw ApiException.badRequest("Password is incorrect");
         }
 
         userRepository.delete(user);
