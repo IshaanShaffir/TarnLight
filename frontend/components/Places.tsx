@@ -12,7 +12,7 @@ import {
   type SavedPlace,
 } from "@/lib/api";
 import { session } from "@/lib/session";
-import { skyAt, skyGradient } from "@/lib/sky";
+import { css, type SkyState, skyAt, skyGradient } from "@/lib/sky";
 import { clock, degrees, type Preferences } from "@/lib/units";
 import { useNow } from "@/lib/useNow";
 import {
@@ -42,6 +42,36 @@ const ELSEWHERE: Place[] = [
 
 export const savedPlacesKey = (userId?: number) => ["saved", userId];
 
+/** A tiny version of the big sky: sun or moon where they really are, over hills. */
+function Scene({ sky }: { sky: SkyState }) {
+  const bySun = sky.sun[1] > 0;
+  const [x, y] = bySun ? sky.sun : sky.moon;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 80"
+      preserveAspectRatio="xMidYMax slice"
+      className="absolute inset-0 size-full transition-transform duration-700 group-hover:scale-110"
+    >
+      {y > 0 && (
+        <g
+          transform={`translate(${x * 100} ${58 - y * 50})`}
+          opacity={1 - sky.cloud * 0.7}
+        >
+          <circle r={12} fill={bySun ? "#ffd98f" : "#cdd9ee"} opacity={0.25} />
+          <circle r={5} fill={bySun ? "#ffe9bd" : "#e9e7dc"} />
+        </g>
+      )}
+      <path
+        d="M0,60 14,50 26,58 42,44 58,57 74,47 100,60V80H0Z"
+        fill={css(sky.middle)}
+        style={{ filter: "brightness(0.55)" }}
+      />
+      <path d="M0,70 22,60 45,70 70,58 100,68V80H0Z" fill={css(sky.ground)} />
+    </svg>
+  );
+}
+
 function PlaceCard({
   place,
   glance,
@@ -70,13 +100,14 @@ function PlaceCard({
   });
   return (
     <li
-      className="relative overflow-hidden rounded-2xl"
+      className="frame rise-in-view group overflow-hidden"
       style={{ backgroundImage: skyGradient(sky) }}
     >
+      <Scene sky={sky} />
       <button
         type="button"
         onClick={() => onSelect(place)}
-        className="flex min-h-34 w-full flex-col justify-between bg-[rgb(6_14_24/0.34)] p-4 text-left transition-colors hover:bg-[rgb(6_14_24/0.2)]"
+        className="relative flex min-h-40 w-full flex-col justify-between bg-[rgb(6_14_24/0.36)] p-4 text-left transition-colors hover:bg-[rgb(6_14_24/0.2)]"
       >
         <span className={`block ${children ? "pr-16" : ""}`}>
           <span className="block truncate font-semibold">{place.name}</span>
@@ -98,7 +129,7 @@ function PlaceCard({
         )}
       </button>
       {children && (
-        <div className="absolute top-2 right-2 flex">{children}</div>
+        <div className="absolute top-2 right-2 z-10 flex">{children}</div>
       )}
     </li>
   );
@@ -129,7 +160,12 @@ export function Places({
   });
   const mine = user ? (saved.data ?? []) : [];
   const theirs = user ? (shared.data ?? []) : [];
-  const elsewhere = mine.length + theirs.length === 0 ? ELSEWHERE : [];
+  // Top the page up with cities from around the world until there are plenty of your own.
+  const known = [...mine, ...theirs].map((place) => place.name);
+  const elsewhere =
+    known.length < 6
+      ? ELSEWHERE.filter((place) => !known.includes(place.name))
+      : [];
   const all: Place[] = [...mine, ...theirs, ...elsewhere];
 
   const at = (place: Place) => `${place.latitude},${place.longitude}`;
@@ -164,7 +200,11 @@ export function Places({
     onSelect,
     glance: glances.data?.get(at(place)),
   });
-  const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+  const grid =
+    "grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]";
+  // Always a handful, so these can stretch to fill the row.
+  const filled =
+    "grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))]";
 
   return (
     <div className="space-y-8">
@@ -182,7 +222,7 @@ export function Places({
       )}
       {mine.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-semibold">Your places</h2>
+          <h2 className="mb-3 text-lg font-semibold">Your places</h2>
           <ul className={grid}>
             {mine.map((place) => (
               <PlaceCard key={place.id} {...card(place)}>
@@ -209,7 +249,7 @@ export function Places({
       )}
       {theirs.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-semibold">Shared with you</h2>
+          <h2 className="mb-3 text-lg font-semibold">Shared with you</h2>
           <ul className={grid}>
             {theirs.map((place) => (
               <PlaceCard
@@ -232,16 +272,14 @@ export function Places({
       )}
       {elsewhere.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xl font-semibold">Elsewhere right now</h2>
-          <ul className={grid}>
+          <h2 className="mb-3 text-lg font-semibold">Elsewhere right now</h2>
+          <ul className={filled}>
             {elsewhere.map((place) => (
               <PlaceCard key={place.name} {...card(place)} />
             ))}
           </ul>
           <p className="mt-3 text-soft">
-            {user ? (
-              "Save a city and it will show up here instead."
-            ) : (
+            {!user && (
               <>
                 <Link
                   href="/auth/register"

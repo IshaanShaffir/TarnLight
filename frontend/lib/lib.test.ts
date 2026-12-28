@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moonPhase, skyAt, sunPosition } from "./sky.ts";
+import { moonPhase, phaseName, skyAt, sunPosition } from "./sky.ts";
 import {
   clock,
   degrees,
@@ -11,7 +11,13 @@ import {
   weekday,
   wind,
 } from "./units.ts";
-import { type Forecast, type Moment, momentAt, outlook } from "./weather.ts";
+import {
+  type Forecast,
+  type Moment,
+  momentAt,
+  outlook,
+  parseForecast,
+} from "./weather.ts";
 
 const utc = (iso: string) => Date.parse(iso) / 1000;
 
@@ -54,6 +60,10 @@ test("moon phase matches known dates", () => {
   assert.ok(Math.abs(moonPhase(utc("2024-01-25T17:54:00Z")) - 0.5) < 0.03);
   const fresh = moonPhase(utc("2024-01-11T11:57:00Z"));
   assert.ok(Math.min(fresh, 1 - fresh) < 0.03);
+  assert.equal(phaseName(0.99), "New moon");
+  assert.equal(phaseName(0.5), "Full moon");
+  assert.equal(phaseName(0.26), "First quarter");
+  assert.equal(phaseName(0.8), "Waning crescent");
 });
 
 test("sky state reflects conditions", () => {
@@ -138,4 +148,27 @@ test("outlook describes what is coming", () => {
     "Snow likely around 02:00 tomorrow. Tomorrow is 3° warmer.",
   );
   assert.match(say(forecast([moment(0), moment(30, rain)])), /^Dry for/);
+});
+
+test("each day keeps its own name in the week the clocks go back", () => {
+  const time = Array.from(
+    { length: 7 },
+    (_, i) => utc("2026-10-21T23:00:00Z") + i * 86400,
+  );
+  const series = new Proxy(
+    { time },
+    {
+      get: (target, key) => (key === "time" ? target.time : time.map(() => 0)),
+    },
+  ) as never;
+  const { days, timeZone } = parseForecast({
+    timezone: "Europe/Lisbon",
+    current: { time: time[0] },
+    hourly: series,
+    daily: series,
+  } as never);
+  assert.deepEqual(
+    days.map((day) => weekday(day.time, timeZone)),
+    ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"],
+  );
 });

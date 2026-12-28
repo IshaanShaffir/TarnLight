@@ -169,8 +169,9 @@ function screenPosition(body: Body, latitude: number): [number, number] {
   // North of the equator the sun crosses left to right (facing south); south of it, right to left.
   const direction = latitude < 0 ? -1 : 1;
   return [
-    0.7 + direction * (body.hourAngle / 90) * 0.24,
-    Math.sin(body.altitude * RAD) * 0.92,
+    0.53 + direction * (body.hourAngle / 90) * 0.2,
+    // Stops short of the top, so a high sun stays clear of the search box.
+    Math.sin(body.altitude * RAD) * 0.8,
   ];
 }
 
@@ -238,6 +239,25 @@ export function skyAt(input: SkyInput): SkyState {
     frost: 1 - smoothstep(-3, 4, input.temperature),
     storm: kind === "thunder" ? 1 : 0,
   };
+}
+
+const PHASES = [
+  "New moon",
+  "Waxing crescent",
+  "First quarter",
+  "Waxing gibbous",
+  "Full moon",
+  "Waning gibbous",
+  "Last quarter",
+  "Waning crescent",
+];
+/** The four named moments last about a day each; the rest is waxing or waning. */
+export function phaseName(phase: number) {
+  const quarters = phase * 4;
+  const nearest = Math.round(quarters);
+  return Math.abs(quarters - nearest) < 0.14
+    ? PHASES[(nearest * 2) % 8]
+    : PHASES[Math.floor(quarters) * 2 + 1];
 }
 
 /** The same sky as a flat gradient, for thumbnails and as a no-WebGL fallback. */

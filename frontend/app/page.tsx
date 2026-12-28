@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
+import { Globe } from "@/components/Globe";
 import { Icon } from "@/components/Icon";
+import { Instruments } from "@/components/Instruments";
 import { Places, savedPlacesKey } from "@/components/Places";
-import { Readings } from "@/components/Readings";
+import { RollingNumber } from "@/components/RollingNumber";
 import { placeDetail, SearchBox } from "@/components/SearchBox";
 import { Sky } from "@/components/Sky";
 import { Timeline } from "@/components/Timeline";
@@ -135,103 +137,154 @@ export default function WeatherPage() {
     scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Frames catch the light from the sun, or from the moon once the sun has set.
+  const bySun = sky.sun[1] > -0.05;
+  const source = bySun ? sky.sun : sky.moon;
+  const light = css(bySun ? sky.horizon : [0.72, 0.8, 0.95]);
+  const lightAngle = Math.round(180 + (0.5 - source[0]) * -160);
+  const where = place && `${place.latitude},${place.longitude}`;
+
   return (
     <div
-      className="min-h-svh bg-ground"
-      style={{ "--ground": ground } as React.CSSProperties}
+      className="relative isolate min-h-svh"
+      style={
+        {
+          "--ground": ground,
+          "--light": light,
+          "--light-angle": `${lightAngle}deg`,
+        } as React.CSSProperties
+      }
     >
-      <div className="relative isolate flex min-h-[max(100svh,46rem)] flex-col">
-        <div className="absolute inset-0 -z-10">
-          <Sky state={sky} />
-          {/* Darkens the air behind the text so it reads against bright cloud. */}
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(6_14_24/0.56),rgb(6_14_24/0.42))] sm:bg-[linear-gradient(to_right,rgb(6_14_24/0.62),rgb(6_14_24/0.5)_35%,transparent_75%)]" />
-          <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[rgb(6_14_24/0.45)] to-transparent" />
-        </div>
+      <div className="fixed inset-0 -z-10 bg-ground">
+        <Sky state={sky} scene={where ?? ""} />
+        {/* Darkens the air behind the text so it reads against bright cloud. */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(6_14_24/0.56),rgb(6_14_24/0.42))] lg:bg-[linear-gradient(to_right,rgb(6_14_24/0.6),rgb(6_14_24/0.48)_30%,transparent_58%)]" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[rgb(6_14_24/0.45)] to-transparent" />
+      </div>
 
-        <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-5 sm:px-8">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            WeatherCast
-          </Link>
-          <div className="order-last w-full sm:order-none sm:mx-auto sm:w-80">
-            <SearchBox onSelect={select} />
-          </div>
-          <div className="ml-auto flex items-center gap-3 sm:ml-0">
-            <UnitToggle />
-            <AccountMenu />
-          </div>
-        </header>
-
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-10 pb-6 sm:px-8 sm:pt-14">
-          {place && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                {place.name}
-              </h1>
-              <SaveButton place={place} />
-              <p className="w-full">{placeDetail(place)}</p>
+      <div className="space-y-4 px-4 pb-8 sm:px-6 lg:px-8">
+        <div className="flex min-h-svh flex-col gap-4 pb-4">
+          <header className="relative z-20 flex flex-wrap items-center gap-x-4 gap-y-3 pt-4">
+            <Link href="/" className="text-lg font-bold tracking-tight">
+              WeatherCast
+            </Link>
+            <div className="order-last w-full sm:order-none sm:mx-auto sm:w-96">
+              <SearchBox onSelect={select} />
             </div>
-          )}
+            <div className="ml-auto flex items-center gap-3 sm:ml-0">
+              <UnitToggle />
+              <AccountMenu />
+            </div>
+          </header>
 
-          {forecast && moment ? (
-            <>
-              <p className="mt-2 -ml-1 text-[clamp(7rem,22vw,13rem)] leading-[0.9] font-medium tracking-[-0.05em] tabular-nums">
-                {reading}
-              </p>
-              <p className="mt-3 text-2xl font-medium">
-                {condition(moment.code).label}
-              </p>
-              <p className="mt-1 max-w-md text-lg">
-                {time === null
-                  ? outlook(forecast, prefs, (epoch) =>
-                      hourLabel(epoch, forecast.timeZone, prefs.use24Hour),
-                    )
-                  : `${weekday(time, forecast.timeZone, "long")} at ${clock(time, forecast.timeZone, prefs.use24Hour)}`}
-              </p>
-              {time === null && (
-                <p className="mt-1">
-                  Local time {clock(now, forecast.timeZone, prefs.use24Hour)}
-                </p>
+          <main className="flex flex-1 flex-col justify-between gap-8">
+            <div className="grid items-start gap-8 lg:grid-cols-[1fr_minmax(20rem,26rem)]">
+              <div className="pt-6 lg:pt-8">
+                {place && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                      {place.name}
+                    </h1>
+                    <SaveButton place={place} />
+                    <p className="w-full">{placeDetail(place)}</p>
+                  </div>
+                )}
+
+                {forecast && moment ? (
+                  <>
+                    <p className="mt-6 mb-5 -ml-1 text-[clamp(7rem,30vw,9rem)] leading-none font-medium tracking-[-0.05em] tabular-nums lg:text-[clamp(8rem,min(16vw,28svh),20rem)]">
+                      <RollingNumber
+                        value={degrees(
+                          moment.temperature,
+                          prefs.temperatureUnit,
+                        )}
+                      />
+                    </p>
+                    <p className="text-2xl font-medium">
+                      {condition(moment.code).label}, feels like{" "}
+                      {degrees(moment.feelsLike, prefs.temperatureUnit)}
+                    </p>
+                    <p className="mt-1 max-w-md text-lg text-balance">
+                      {time === null
+                        ? outlook(forecast, prefs, (epoch) =>
+                            hourLabel(
+                              epoch,
+                              forecast.timeZone,
+                              prefs.use24Hour,
+                            ),
+                          )
+                        : `${weekday(time, forecast.timeZone, "long")} at ${clock(time, forecast.timeZone, prefs.use24Hour)}`}
+                    </p>
+                    {time === null && (
+                      <p className="mt-1">
+                        Local time{" "}
+                        {clock(now, forecast.timeZone, prefs.use24Hour)}
+                      </p>
+                    )}
+                  </>
+                ) : isError ? (
+                  <div role="alert" className="mt-8 max-w-md">
+                    <p className="text-2xl font-medium">
+                      The forecast didn't load for this city.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => refetch()}
+                      className="btn btn-primary mt-4"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : (
+                  <output className="mt-8 block text-2xl font-medium">
+                    {place ? "Checking the sky" : "Finding your city"}
+                  </output>
+                )}
+              </div>
+              {forecast && (
+                <div className="rise max-lg:hidden">
+                  <Week forecast={forecast} prefs={prefs} />
+                </div>
               )}
-              <div className="mt-auto pt-12">
+            </div>
+            {forecast && (
+              <div
+                className="frame rise p-5"
+                style={{ "--i": 2 } as React.CSSProperties}
+              >
                 <Timeline
-                  key={`${place?.latitude},${place?.longitude}`}
+                  key={where}
                   forecast={forecast}
                   prefs={prefs}
                   time={time}
                   onChange={setTime}
                 />
               </div>
-            </>
-          ) : isError ? (
-            <div role="alert" className="mt-8 max-w-md">
-              <p className="text-2xl font-medium">
-                The forecast didn't load for this city.
-              </p>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="btn btn-primary mt-4"
-              >
-                Try again
-              </button>
-            </div>
-          ) : (
-            <output className="mt-8 block text-2xl font-medium">
-              {place ? "Checking the sky" : "Finding your city"}
-            </output>
-          )}
-        </main>
-      </div>
-
-      <div className="mx-auto max-w-6xl space-y-14 px-5 pt-8 pb-16 sm:px-8">
-        {forecast && moment && (
-          <Readings moment={moment} forecast={forecast} prefs={prefs} />
-        )}
-        <div className="grid gap-x-14 gap-y-14 lg:grid-cols-[5fr_6fr]">
-          {forecast && <Week forecast={forecast} prefs={prefs} />}
-          <Places prefs={prefs} onSelect={select} />
+            )}
+          </main>
         </div>
-        <footer className="text-sm text-soft">
+
+        {forecast && (
+          <div className="lg:hidden">
+            <Week forecast={forecast} prefs={prefs} />
+          </div>
+        )}
+        <div className="grid gap-4 lg:grid-cols-[minmax(20rem,5fr)_9fr]">
+          <Globe place={place} epoch={time ?? now} onSelect={select} />
+          {place && forecast && moment && (
+            <div className="grid auto-rows-fr grid-cols-2 gap-4 md:grid-cols-4">
+              <Instruments
+                place={place}
+                epoch={time ?? now}
+                moment={moment}
+                forecast={forecast}
+                prefs={prefs}
+              />
+            </div>
+          )}
+        </div>
+        <Places prefs={prefs} onSelect={select} />
+        <footer className="pt-4 text-sm">
           Weather data by{" "}
           <a
             href="https://open-meteo.com/"
