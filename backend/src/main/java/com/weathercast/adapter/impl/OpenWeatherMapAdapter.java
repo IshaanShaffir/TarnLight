@@ -1,8 +1,8 @@
 package com.weathercast.adapter.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.weathercast.adapter.WeatherApiAdapter;
 import com.weathercast.dto.WeatherResponse;
 import com.weathercast.exception.ApiException;
@@ -156,7 +156,7 @@ public class OpenWeatherMapAdapter implements WeatherApiAdapter {
                     "Weather lookups are off: OPENWEATHER_API_KEY is not set on the server");
         }
 
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(baseUrl).path(endpoint);
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(baseUrl).path(endpoint);
         Map<String, Object> variables = new LinkedHashMap<>(params);
         variables.put("appid", apiKey);
         variables.keySet().forEach(name -> builder.queryParam(name, "{" + name + "}"));
@@ -169,7 +169,7 @@ public class OpenWeatherMapAdapter implements WeatherApiAdapter {
         } catch (RestClientException e) {
             // Don't log the exception itself: its message contains the full URL, API key included.
             log.error("OpenWeatherMap {} failed: {}", endpoint, e.getClass().getSimpleName());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("OpenWeatherMap {} returned unreadable JSON", endpoint, e);
         }
         throw new ApiException(HttpStatus.BAD_GATEWAY, "The weather service isn't responding. Try again in a moment.");

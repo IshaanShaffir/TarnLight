@@ -6,7 +6,7 @@ WeatherCast draws the real sky over a city and lets you scrub through the next 4
 
 ## Tech Stack Reference
 
-**Backend**: Java 17, Spring Boot 3, PostgreSQL, Flyway, JWT, Swagger
+**Backend**: Java 17, Spring Boot 4, PostgreSQL, Flyway, JWT, Swagger
 **Frontend**: Next.js, TypeScript, Tailwind CSS, TanStack Query, Axios, WebGL
 **DevOps**: Docker, Docker Compose, GitHub Actions
 

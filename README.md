@@ -11,7 +11,7 @@ Signed-in users can save cities, share them with other users, and keep their uni
 | Part | Stack | Job |
 | --- | --- | --- |
 | `frontend/` | Next.js 16, React 19, Tailwind 4, TanStack Query, WebGL | Everything you see. Fetches weather straight from [Open-Meteo](https://open-meteo.com/) (no key needed). |
-| `backend/` | Java 17, Spring Boot 3, PostgreSQL, Flyway, JWT | Accounts, preferences, saved and shared cities. |
+| `backend/` | Java 17, Spring Boot 4, PostgreSQL, Flyway, JWT | Accounts, preferences, saved and shared cities. |
 
 Weather loads without the backend, so guests get a forecast even while a free-tier server is waking up.
 

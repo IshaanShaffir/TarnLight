@@ -44,6 +44,9 @@ public class FavouriteLocationService {
      */
     @Transactional
     public FavouriteLocationDto addFavourite(String username, FavouriteLocationDto dto) {
+        if (dto.getCity() == null || dto.getCity().isBlank()) {
+            throw ApiException.badRequest("A place needs a city name");
+        }
         User user = findUserByUsername(username);
 
         // Check max favourites limit
