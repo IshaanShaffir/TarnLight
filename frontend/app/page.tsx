@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Globe } from "@/components/Globe";
 import { Icon } from "@/components/Icon";
-import { Instruments } from "@/components/Instruments";
 import { Places, savedPlacesKey } from "@/components/Places";
 import { RollingNumber } from "@/components/RollingNumber";
 import { placeDetail, SearchBox } from "@/components/SearchBox";
 import { Sky } from "@/components/Sky";
+import { Spotlight } from "@/components/Spotlight";
 import { Timeline } from "@/components/Timeline";
 import { toast } from "@/components/Toast";
 import { UnitToggle } from "@/components/UnitToggle";
@@ -158,12 +158,12 @@ export default function WeatherPage() {
       <div className="fixed inset-0 -z-10 bg-ground">
         <Sky state={sky} scene={where ?? ""} />
         {/* Darkens the air behind the text so it reads against bright cloud. */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(6_14_24/0.56),rgb(6_14_24/0.42))] lg:bg-[linear-gradient(to_right,rgb(6_14_24/0.6),rgb(6_14_24/0.48)_30%,transparent_58%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_38%,rgb(6_14_24/0.45)_46%),radial-gradient(circle_at_80%_32%,rgb(6_14_24/0.05)_8%,rgb(6_14_24/0.54)_55%)] lg:bg-[linear-gradient(to_right,rgb(6_14_24/0.6),rgb(6_14_24/0.48)_30%,transparent_58%)]" />
         <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[rgb(6_14_24/0.45)] to-transparent" />
       </div>
 
       <div className="space-y-4 px-4 pb-8 sm:px-6 lg:px-8">
-        <div className="flex min-h-svh flex-col gap-4 pb-4">
+        <div className="flex flex-col gap-4 landscape:min-h-[min(100svh,62rem)] landscape:pb-4">
           <header className="relative z-20 flex flex-wrap items-center gap-x-4 gap-y-3 pt-4">
             <Link href="/" className="text-lg font-bold tracking-tight">
               WeatherCast
@@ -264,24 +264,25 @@ export default function WeatherPage() {
           </main>
         </div>
 
-        {forecast && (
-          <div className="lg:hidden">
-            <Week forecast={forecast} prefs={prefs} />
-          </div>
-        )}
-        <div className="grid gap-4 lg:grid-cols-[minmax(20rem,5fr)_9fr]">
-          <Globe place={place} epoch={time ?? now} onSelect={select} />
-          {place && forecast && moment && (
-            <div className="grid auto-rows-fr grid-cols-2 gap-4 md:grid-cols-4">
-              <Instruments
-                place={place}
-                epoch={time ?? now}
-                moment={moment}
-                forecast={forecast}
-                prefs={prefs}
-              />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[9fr_minmax(20rem,5fr)]">
+          {forecast && (
+            <div className="grid lg:hidden">
+              <Week forecast={forecast} prefs={prefs} brief />
             </div>
           )}
+          {place && forecast && moment && (
+            <Spotlight
+              key={where}
+              place={place}
+              epoch={time ?? now}
+              moment={moment}
+              forecast={forecast}
+              prefs={prefs}
+            />
+          )}
+          <div className="grid md:max-lg:col-span-2">
+            <Globe place={place} epoch={time ?? now} onSelect={select} />
+          </div>
         </div>
         <Places prefs={prefs} onSelect={select} />
         <footer className="pt-4 text-sm">

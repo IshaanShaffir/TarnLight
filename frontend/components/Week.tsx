@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { degrees, type Preferences, weekday } from "@/lib/units";
 import { condition, type Forecast } from "@/lib/weather";
 import { WeatherIcon } from "./Icon";
@@ -5,10 +8,14 @@ import { WeatherIcon } from "./Icon";
 export function Week({
   forecast: { days, timeZone },
   prefs,
+  brief = false,
 }: {
   forecast: Forecast;
   prefs: Preferences;
+  /** Start with three days on phones, and show the rest on request. */
+  brief?: boolean;
 }) {
+  const [open, setOpen] = useState(!brief);
   const coldest = Math.min(...days.map((d) => d.low));
   const span = Math.max(...days.map((d) => d.high)) - coldest || 1;
   const show = (celsius: number) => degrees(celsius, prefs.temperatureUnit);
@@ -31,7 +38,10 @@ export function Week({
           {days.map((day, i) => {
             const { kind, label } = condition(day.code);
             return (
-              <tr key={day.time} className="border-t border-line">
+              <tr
+                key={day.time}
+                className={`border-t border-line ${open || i < 3 ? "" : "max-md:hidden"}`}
+              >
                 <th scope="row" className="py-2.5 pr-3 text-left font-medium">
                   {i === 0 ? "Today" : weekday(day.time, timeZone)}
                 </th>
@@ -63,6 +73,16 @@ export function Week({
           })}
         </tbody>
       </table>
+      {brief && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="btn btn-quiet mt-2 w-full md:hidden"
+        >
+          {open ? "Show fewer days" : "Show all 7 days"}
+        </button>
+      )}
     </section>
   );
 }
