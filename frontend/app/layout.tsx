@@ -10,7 +10,7 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  title: "WeatherCast",
+  title: "TarnLight",
   description:
     "The sky over any city, now and for the next two days. Drag through the hours and watch it change.",
 };

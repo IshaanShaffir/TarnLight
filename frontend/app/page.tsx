@@ -122,7 +122,7 @@ export default function WeatherPage() {
   const reading = moment && degrees(moment.temperature, prefs.temperatureUnit);
   useEffect(() => {
     if (place && reading && time === null)
-      document.title = `${reading} ${place.name} | WeatherCast`;
+      document.title = `${reading} ${place.name} | TarnLight`;
   }, [place, reading, time]);
 
   const select = (next: Place) => {
@@ -166,11 +166,17 @@ export default function WeatherPage() {
         <div className="flex flex-col gap-4 landscape:min-h-[min(100svh,62rem)] landscape:pb-4">
           <header className="relative z-20 flex flex-wrap items-center gap-x-4 gap-y-3 pt-4">
             <Link href="/" className="text-lg font-bold tracking-tight">
-              WeatherCast
+              TarnLight
             </Link>
-            <div className="order-last w-full sm:order-none sm:mx-auto sm:w-96">
+            <div className="order-last min-w-3/5 flex-1 sm:order-none sm:mx-auto sm:max-w-96 sm:min-w-0">
               <SearchBox onSelect={select} />
             </div>
+            <Link
+              href="/trails"
+              className="btn btn-quiet order-last sm:order-none"
+            >
+              Trails
+            </Link>
             <div className="ml-auto flex items-center gap-3 sm:ml-0">
               <UnitToggle />
               <AccountMenu />

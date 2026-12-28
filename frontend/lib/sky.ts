@@ -31,6 +31,8 @@ export const css = (c: Rgb) =>
 export interface Body {
   altitude: number;
   hourAngle: number;
+  /** Unit vector pointing at it: east, up, south. */
+  direction: [number, number, number];
 }
 
 const daysSinceJ2000 = (epoch: number) => epoch / 86400 - 10957.5;
@@ -71,13 +73,16 @@ function locate(
   );
   const hour = RAD * (280.16 + 360.9856235 * d + lon) - ascension;
   const phi = lat * RAD;
+  const up =
+    Math.sin(phi) * Math.sin(declination) +
+    Math.cos(phi) * Math.cos(declination) * Math.cos(hour);
+  const south =
+    Math.sin(phi) * Math.cos(declination) * Math.cos(hour) -
+    Math.cos(phi) * Math.sin(declination);
   return {
-    altitude:
-      Math.asin(
-        Math.sin(phi) * Math.sin(declination) +
-          Math.cos(phi) * Math.cos(declination) * Math.cos(hour),
-      ) / RAD,
+    altitude: Math.asin(up) / RAD,
     hourAngle: Math.atan2(Math.sin(hour), Math.cos(hour)) / RAD,
+    direction: [-Math.cos(declination) * Math.sin(hour), up, south],
   };
 }
 

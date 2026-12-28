@@ -58,8 +58,8 @@ public class UserController {
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody ChangePasswordRequest request) {
         log.debug("Changing password for user: {}", userDetails.getUsername());
-        userService.changePassword(userDetails.getUsername(), request);
-        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+        String token = userService.changePassword(userDetails.getUsername(), request);
+        return ResponseEntity.ok(Map.of("message", "Password changed successfully", "token", token));
     }
 
     /**

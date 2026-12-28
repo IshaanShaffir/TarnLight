@@ -131,7 +131,31 @@ dialog::backdrop {
   }
 }
 
+@keyframes fill-up {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /* As long as each mountain stays on the trails page's horizon. */
+  .fill-up {
+    animation: fill-up 9s linear;
+  }
+
+  .sweep {
+    animation: sweep 1.4s ease-in-out infinite;
+  }
+
   .rise {
     animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
     animation-delay: calc(var(--i, 0) * 80ms);

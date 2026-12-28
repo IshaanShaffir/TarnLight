@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorMessage, fieldErrors, register, signIn } from "@/lib/api";
 import { css, skyAt } from "@/lib/sky";
 import { currentPlace } from "@/lib/startPlace";
@@ -27,6 +27,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         : signIn(form.username.trim(), form.password),
     onSuccess: () => router.push("/"),
   });
+  // Usually instant, so a longer wait means the server was asleep
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!submit.isPending) return;
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [submit.isPending]);
   const errors = submit.error ? fieldErrors(submit.error) : {};
   const set = (key: keyof typeof form) => (value: string) =>
     setForm({ ...form, [key]: value });
@@ -52,7 +62,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </div>
       <header className="px-5 pt-5 sm:px-8">
         <Link href="/" className="text-lg font-bold tracking-tight">
-          WeatherCast
+          TarnLight
         </Link>
       </header>
       <main className="m-auto w-full max-w-md px-5 py-10">
@@ -112,6 +122,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                   ? "Create account"
                   : "Sign in"}
             </button>
+            <output className="block empty:hidden">
+              {slow && "Waking the server up. This can take about a minute."}
+            </output>
           </form>
           <p className="mt-6">
             {joining ? "Already have an account? " : "New here? "}

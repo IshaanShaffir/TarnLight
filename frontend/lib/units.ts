@@ -46,6 +46,13 @@ export function distance(metres: number, unit: WindSpeedUnit) {
   };
 }
 
+/** Heights follow the wind unit too: "8,839 ft" or "2,694 m". */
+export function height(metres: number, unit: WindSpeedUnit) {
+  const feet = unit === "MPH";
+  const value = feet ? Math.round(metres / 3.048) * 10 : round(metres);
+  return `${value.toLocaleString("en-US")} ${feet ? "ft" : "m"}`;
+}
+
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 export const compass = (degrees: number) =>
   COMPASS[Math.round(degrees / 45) % 8];

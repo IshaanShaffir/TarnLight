@@ -11,6 +11,8 @@ uniform float clock, travel, base, lift;
 uniform vec2 look;
 uniform vec3 zenith, middle, horizon, ground, cloudLit, cloudShade;
 uniform vec2 sun, moon;
+uniform sampler2D skyline;
+uniform float real, focus, grand;
 uniform float phase, daylight, stars, cloud, drift, rain, snow, fog, frost, flash;
 
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -44,6 +46,16 @@ float ridge(float x, float seed) {
     amp *= 0.48;
   }
   return sum;
+}
+
+// Heights along a real ridge: 16 bits split over two channels, blended by hand
+float outline(float x, float layer) {
+  float at = clamp((x / 5.2 + 0.5) * 1023.0, 0.0, 1022.0);
+  float row = (layer + 0.5) / 4.0;
+  vec4 a = texture2D(skyline, vec2((floor(at) + 0.5) / 1024.0, row));
+  vec4 b = texture2D(skyline, vec2((floor(at) + 1.5) / 1024.0, row));
+  vec2 bits = vec2(255.0 * 256.0, 255.0) / 65535.0;
+  return mix(dot(a.rg, bits), dot(b.rg, bits), fract(at)) * 1.5 - 0.5;
 }
 
 float rainLayer(vec2 p, float scale, float speed, float seed) {
@@ -166,7 +178,15 @@ void main() {
   for (int i = 0; i < 4; i++) {
     float n = float(i);
     float x = (scene.x + look.x * (0.012 + n * 0.022)) * (1.1 + n * 0.35) + n * 17.0;
-    float height = base + look.y * n * 0.006 - lift * n * 0.12 + (0.12 - n * 0.055) + (ridge(x * (2.2 - n * 0.35), n * 31.0) - 0.48) * (0.2 - n * 0.032);
+    float tilt = look.y * n * 0.006 - lift * n * 0.12;
+    float height = 0.0;
+    if (real < 1.0) height = base + tilt + (0.12 - n * 0.055) + (ridge(x * (2.2 - n * 0.35), n * 31.0) - 0.48) * (0.2 - n * 0.032);
+    if (real > 0.0) {
+      float along = scene.x + look.x * (0.012 + n * 0.022) - focus;
+      // A little roughness, finer than the map knows about
+      float rough = (noise(vec2(along * 60.0, n * 31.0)) - 0.5) * 0.006;
+      height = mix(height, base - 0.03 + tilt + (outline(along / grand, n) * grand + rough) * (1.0 - base), real);
+    }
     vec3 rock = mix(mix(horizon, middle, 0.45) * 0.72, ground, 0.3 + n * 0.233);
     // Snow lies thickest along the ridges and breaks up into gullies below them
     float snowline = height - 0.012 - 0.07 * fbm(vec2(x * 11.0, uv.y * 9.0 + n));

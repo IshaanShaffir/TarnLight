@@ -33,7 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String jwt = getJwtFromRequest(request);
         if (StringUtils.hasText(jwt)) {
-            tokenProvider.parse(jwt).ifPresent(token -> userRepository.findByUsername(token.username())
+            tokenProvider.parse(jwt).ifPresent(token -> userRepository.findById(token.userId())
                     .filter(user -> user.getTokenVersion() == token.version())
                     .ifPresent(user -> authenticate(user, request)));
         }

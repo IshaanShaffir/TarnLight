@@ -14,6 +14,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,6 +44,7 @@ class AccountFlowTest {
                 "{\"username\":\"flow\",\"email\":\"flow@example.com\",\"password\":\"long enough\"}"))
                 .path("token").asString();
 
+        mvc.perform(get("/health")).andExpect(status().isOk());
         mvc.perform(get("/favourites")).andExpect(status().isUnauthorized());
 
         long id = body(send(post("/favourites").header("Authorization", "Bearer " + token),
@@ -62,6 +65,47 @@ class AccountFlowTest {
                         .content("{\"usernameOrEmail\":\"flow\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void changingThePasswordSignsOutOtherDevices() throws Exception {
+        String old = body(send(post("/auth/register"),
+                "{\"username\":\"mover\",\"email\":\"mover@example.com\",\"password\":\"long enough\"}"))
+                .path("token").asString();
+        String fresh = body(send(post("/user/change-password").header("Authorization", "Bearer " + old),
+                "{\"currentPassword\":\"long enough\",\"newPassword\":\"even longer\"}")).path("token").asString();
+        mvc.perform(get("/favourites").header("Authorization", "Bearer " + old)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/favourites").header("Authorization", "Bearer " + fresh)).andExpect(status().isOk());
+
+        // Signed in or not, nobody can spend the OpenWeatherMap allowance
+        for (String path : List.of("/weather/city?city=Oslo", "/dashboard", "/dashboard/search?q=Oslo")) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", "Bearer " + fresh)).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/dashboard/preferences").header("Authorization", "Bearer " + fresh)).andExpect(status().isOk());
+    }
+
+    @Test
+    void guessingAPasswordGetsStopped() throws Exception {
+        send(post("/auth/register").header("CF-Connecting-IP", "192.0.2.1"),
+                "{\"username\":\"target\",\"email\":\"target@example.com\",\"password\":\"long enough\"}");
+        String wrong = "{\"usernameOrEmail\":\"target\",\"password\":\"guess\"}";
+        // From a new address every time
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(post("/auth/login").header("CF-Connecting-IP", "198.51.100." + i)
+                    .contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/auth/login").header("CF-Connecting-IP", "203.0.113.9")
+                .contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void impossibleInputIsRefused() throws Exception {
+        for (String bad : List.of("{\"username\":\"a@b.c\",\"email\":\"x@example.com\",\"password\":\"long enough\"}",
+                "{\"username\":\"" + "x".repeat(60) + "\",\"email\":\"x@example.com\",\"password\":\"long enough\"}")) {
+            mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content(bad))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     private String send(MockHttpServletRequestBuilder request, String content) throws Exception {

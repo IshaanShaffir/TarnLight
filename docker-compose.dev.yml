@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: weathercast_user
       POSTGRES_PASSWORD: weathercast_password
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://weathercast-postgres:5432/weathercast
       SPRING_DATASOURCE_USERNAME: weathercast_user
       SPRING_DATASOURCE_PASSWORD: weathercast_password
-      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:-}
       OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
     ports:
       - "8080:8080"

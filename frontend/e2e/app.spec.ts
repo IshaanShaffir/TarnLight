@@ -165,6 +165,48 @@ test("the timeline moves by keyboard and by dragging", async ({ page }) => {
   await expect(page.getByText(/^Tuesday at/)).toBeVisible();
 });
 
+test("the browser is told what the site may load", async ({ page }) => {
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text()))
+      blocked.push(message.text());
+  });
+  await remember(page, { place: LISBON });
+  const response = await page.goto("/");
+  const headers = response?.headers() ?? {};
+  expect(headers["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  );
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  await expect(page.getByRole("heading", { name: "Lisbon" })).toBeVisible();
+  expect(blocked).toEqual([]);
+
+  // The same rules stop a page from sending anything to a stranger's server
+  const sent = await page.evaluate(() =>
+    fetch("https://example.com").then(
+      () => true,
+      () => false,
+    ),
+  );
+  expect(sent).toBe(false);
+  expect(blocked).not.toEqual([]);
+});
+
+test("opening a page wakes the server, and a slow sign-in says why", async ({
+  page,
+}) => {
+  await mockApi(page, {});
+  const woken = page.waitForRequest("**/api/health");
+  await page.goto("/auth/login");
+  await woken;
+  // The server never answers, as if it were still starting
+  await page.route("**/api/auth/login", () => {});
+  await page.getByLabel("Username or email").fill("maya");
+  await page.getByLabel("Password").fill("long enough");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/^Waking the server up/)).toBeVisible();
+});
+
 test("search waits for a pause, and works from the keyboard", async ({
   page,
 }) => {

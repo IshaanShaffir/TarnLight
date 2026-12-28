@@ -3,9 +3,13 @@ import { type Session, session, type User } from "./session";
 import type { Preferences } from "./units";
 import { type Place, searchPlaces } from "./weather";
 
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api",
-});
+const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
+const api = axios.create({ baseURL });
+
+/** The free server sleeps when nobody visits. Any request starts it, and nothing waits for this one. */
+export const wakeServer = () => {
+  fetch(`${baseURL}/health`).catch(() => {});
+};
 
 api.interceptors.request.use((config) => {
   const token = session.get()?.token;
@@ -91,8 +95,18 @@ export async function rename(username: string) {
   }
 }
 
-export const changePassword = (currentPassword: string, newPassword: string) =>
-  api.post("/user/change-password", { currentPassword, newPassword });
+/** Signs out every other device, and gives this one a new token. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  const { data } = await api.post<{ token?: string }>("/user/change-password", {
+    currentPassword,
+    newPassword,
+  });
+  const current = session.get();
+  if (current && data.token) session.set({ ...current, token: data.token });
+}
 
 export const signOutEverywhere = () => api.post("/user/logout-all");
 
