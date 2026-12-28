@@ -1,6 +1,7 @@
 package com.weathercast.service;
 
 import com.weathercast.dto.FavouriteLocationDto;
+import com.weathercast.exception.ApiException;
 import com.weathercast.model.FavouriteLocation;
 import com.weathercast.model.User;
 import com.weathercast.repository.FavouriteLocationRepository;
@@ -12,6 +13,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import org.springframework.http.HttpStatus;
 
 import java.util.Arrays;
 import java.util.List;
@@ -66,12 +69,13 @@ class FavouriteLocationServiceTest {
     }
 
     @Test
-    void testGetFavourites_UserNotFound_ReturnsEmptyList() {
+    void testGetFavourites_UserNotFound_ThrowsException() {
         when(userRepository.findByUsername("unknown")).thenReturn(Optional.empty());
 
-        List<FavouriteLocationDto> result = favouriteLocationService.getFavourites("unknown");
+        ApiException exception = assertThrows(ApiException.class, () ->
+                favouriteLocationService.getFavourites("unknown"));
 
-        assertTrue(result.isEmpty());
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatus());
     }
 
     @Test
@@ -111,7 +115,7 @@ class FavouriteLocationServiceTest {
 
         ArgumentCaptor<FavouriteLocation> captor = ArgumentCaptor.forClass(FavouriteLocation.class);
         verify(favouriteLocationRepository).save(captor.capture());
-        assertEquals(0, captor.getValue().getDisplayOrder());
+        assertEquals(1, captor.getValue().getDisplayOrder());
     }
 
     @Test
@@ -126,10 +130,11 @@ class FavouriteLocationServiceTest {
         when(favouriteLocationRepository.countByUserId(1L)).thenReturn(10L); // Max limit
 
         // Act & Assert
-        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> 
+        ApiException exception = assertThrows(ApiException.class, () -> 
                 favouriteLocationService.addFavourite("testuser", dto));
 
-        assertTrue(exception.getMessage().contains("Maximum number of favourites"));
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("up to 10"));
     }
 
     @Test
@@ -146,10 +151,11 @@ class FavouriteLocationServiceTest {
                 .thenReturn(true); // Already exists
 
         // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> 
+        ApiException exception = assertThrows(ApiException.class, () -> 
                 favouriteLocationService.addFavourite("testuser", dto));
 
-        assertTrue(exception.getMessage().contains("already in favourites"));
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("already saved"));
     }
 
     @Test
@@ -171,7 +177,7 @@ class FavouriteLocationServiceTest {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
         when(favouriteLocationRepository.findByIdAndUserId(999L, 1L)).thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> 
+        ApiException exception = assertThrows(ApiException.class, () -> 
                 favouriteLocationService.deleteFavourite("testuser", 999L));
 
         assertTrue(exception.getMessage().contains("not found"));
@@ -219,9 +225,6 @@ class FavouriteLocationServiceTest {
         FavouriteLocation fav3 = createFavouriteLocation(3L, "Tokyo", "JP", 2);
 
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
-        when(favouriteLocationRepository.findByIdAndUserId(3L, 1L)).thenReturn(Optional.of(fav3));
-        when(favouriteLocationRepository.findByIdAndUserId(1L, 1L)).thenReturn(Optional.of(fav1));
-        when(favouriteLocationRepository.findByIdAndUserId(2L, 1L)).thenReturn(Optional.of(fav2));
         when(favouriteLocationRepository.findByUserOrderByDisplayOrderAsc(testUser))
                 .thenReturn(Arrays.asList(fav3, fav1, fav2));
 
@@ -232,6 +235,9 @@ class FavouriteLocationServiceTest {
         // Assert
         verify(favouriteLocationRepository, times(3)).save(any(FavouriteLocation.class));
         assertEquals(3, result.size());
+        assertEquals(0, fav3.getDisplayOrder());
+        assertEquals(1, fav1.getDisplayOrder());
+        assertEquals(2, fav2.getDisplayOrder());
     }
 
     @Test
@@ -251,6 +257,9 @@ class FavouriteLocationServiceTest {
         FavouriteLocationDto result = favouriteLocationService.updateFavourite("testuser", 5L, updates);
 
         assertNotNull(result);
+        assertEquals("Tokyo - Updated", existing.getDisplayName());
+        assertEquals(35.6762, existing.getLatitude());
+        assertEquals(139.6503, existing.getLongitude());
         verify(favouriteLocationRepository).save(any(FavouriteLocation.class));
     }
 

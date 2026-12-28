@@ -17,7 +17,6 @@ dist/
 # Dependencies
 node_modules/
 .npm
-package-lock.json
 
 # Environment variables
 .env
@@ -38,8 +37,6 @@ logs/
 # Database
 postgres_data/
 
-# Docker
-.dockerignore
 
 # Misc
 *.orig

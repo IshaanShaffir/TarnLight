@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.FavouriteLocationDto;
 import com.weathercast.dto.ShareLocationRequest;
 import com.weathercast.dto.SharedLocationDto;
@@ -41,21 +42,21 @@ public class SharingService {
         
         // Cannot share with yourself
         if (owner.getId().equals(sharedWithUser.getId())) {
-            throw new RuntimeException("You cannot share a location with yourself");
+            throw ApiException.badRequest("You cannot share a location with yourself");
         }
 
         // Find the location and verify ownership
         FavouriteLocation location = favouriteLocationRepository.findById(request.getLocationId())
-                .orElseThrow(() -> new RuntimeException("Location not found"));
+                .orElseThrow(() -> ApiException.notFound("Location not found"));
 
         if (!location.getUser().getId().equals(owner.getId())) {
-            throw new RuntimeException("You can only share locations that you own");
+            throw ApiException.forbidden("You can only share locations that you own");
         }
 
         // Check if already shared
         if (sharedLocationRepository.existsByLocationIdAndSharedWithUserId(
                 location.getId(), sharedWithUser.getId())) {
-            throw new RuntimeException("This location is already shared with " + request.getShareWithUsername());
+            throw ApiException.conflict("This location is already shared with " + request.getShareWithUsername());
         }
 
         // Create the share
@@ -106,11 +107,11 @@ public class SharingService {
     public List<SharedLocationDto> getSharesForLocation(String username, Long locationId) {
         User user = findUserByUsername(username);
         FavouriteLocation location = favouriteLocationRepository.findById(locationId)
-                .orElseThrow(() -> new RuntimeException("Location not found"));
+                .orElseThrow(() -> ApiException.notFound("Location not found"));
 
         // Verify ownership
         if (!location.getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("You can only view shares for locations you own");
+            throw ApiException.forbidden("You can only view shares for locations you own");
         }
 
         List<SharedLocation> shares = sharedLocationRepository.findByLocationIdOrderByCreatedAtDesc(locationId);
@@ -126,11 +127,11 @@ public class SharingService {
     public SharedLocationDto updatePermission(String username, Long shareId, UpdatePermissionRequest request) {
         User user = findUserByUsername(username);
         SharedLocation sharedLocation = sharedLocationRepository.findById(shareId)
-                .orElseThrow(() -> new RuntimeException("Share not found"));
+                .orElseThrow(() -> ApiException.notFound("Share not found"));
 
         // Only owner can update permissions
         if (!sharedLocation.getOwner().getId().equals(user.getId())) {
-            throw new RuntimeException("Only the owner can update sharing permissions");
+            throw ApiException.forbidden("Only the owner can update sharing permissions");
         }
 
         sharedLocation.setPermission(request.getPermission());
@@ -149,12 +150,12 @@ public class SharingService {
     public void revokeShare(String username, Long shareId) {
         User user = findUserByUsername(username);
         SharedLocation sharedLocation = sharedLocationRepository.findById(shareId)
-                .orElseThrow(() -> new RuntimeException("Share not found"));
+                .orElseThrow(() -> ApiException.notFound("Share not found"));
 
         // Owner can revoke, or the recipient can remove themselves
         if (!sharedLocation.getOwner().getId().equals(user.getId()) &&
             !sharedLocation.getSharedWithUser().getId().equals(user.getId())) {
-            throw new RuntimeException("You do not have permission to revoke this share");
+            throw ApiException.forbidden("You do not have permission to revoke this share");
         }
 
         sharedLocationRepository.delete(sharedLocation);
@@ -168,7 +169,7 @@ public class SharingService {
     public boolean hasAccess(String username, Long locationId, SharePermission requiredPermission) {
         User user = findUserByUsername(username);
         FavouriteLocation location = favouriteLocationRepository.findById(locationId)
-                .orElseThrow(() -> new RuntimeException("Location not found"));
+                .orElseThrow(() -> ApiException.notFound("Location not found"));
 
         // Owner always has access
         if (location.getUser().getId().equals(user.getId())) {
@@ -193,7 +194,7 @@ public class SharingService {
     public SharePermission getPermissionLevel(String username, Long locationId) {
         User user = findUserByUsername(username);
         FavouriteLocation location = favouriteLocationRepository.findById(locationId)
-                .orElseThrow(() -> new RuntimeException("Location not found"));
+                .orElseThrow(() -> ApiException.notFound("Location not found"));
 
         // Owner has full edit rights
         if (location.getUser().getId().equals(user.getId())) {
@@ -209,7 +210,7 @@ public class SharingService {
     // Helper methods
     private User findUserByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("No user called \"" + username + "\""));
     }
 
     private SharedLocationDto toDto(SharedLocation sharedLocation, String currentUsername) {

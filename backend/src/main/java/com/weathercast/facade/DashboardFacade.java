@@ -1,5 +1,6 @@
 package com.weathercast.facade;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.dto.DashboardResponse;
 import com.weathercast.dto.DashboardResponse.UnitLabels;
 import com.weathercast.dto.DashboardResponse.UserInfo;
@@ -50,7 +51,7 @@ public class DashboardFacade {
 
         // Get user
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         // Get preferences (creates defaults if none exist)
         UserPreferencesDto preferences = preferencesService.getPreferences(user.getId());
@@ -81,7 +82,7 @@ public class DashboardFacade {
 
         // Get user
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         // Get preferences
         UserPreferencesDto preferences = preferencesService.getPreferences(user.getId());
@@ -109,7 +110,7 @@ public class DashboardFacade {
 
         // Get user preferences
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
         UserPreferencesDto preferences = preferencesService.getPreferences(user.getId());
 
         // Search cities
@@ -129,7 +130,7 @@ public class DashboardFacade {
 
         // Get user
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+                .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
         // Get preferences
         UserPreferencesDto preferences = preferencesService.getPreferences(user.getId());

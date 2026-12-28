@@ -1,5 +1,6 @@
 package com.weathercast.service;
 
+import com.weathercast.exception.ApiException;
 import com.weathercast.client.WeatherApiClient;
 import com.weathercast.dto.WeatherResponse;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,7 @@ public class WeatherService {
      */
     public List<WeatherResponse> searchCities(String query) {
         if (query == null || query.trim().isEmpty()) {
-            throw new IllegalArgumentException("Search query cannot be empty");
+            throw ApiException.badRequest("Search query cannot be empty");
         }
         return weatherApiClient.searchCities(query.trim());
     }

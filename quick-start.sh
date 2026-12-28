@@ -15,7 +15,7 @@ if ! command -v docker &> /dev/null; then
     exit 1
 fi
 
-if ! command -v docker-compose &> /dev/null; then
+if ! docker compose version &> /dev/null; then
     echo "❌ Docker Compose is not installed. Please install Docker Compose first."
     exit 1
 fi
@@ -25,7 +25,7 @@ echo ""
 
 # Start services
 echo "🚀 Starting services with Docker Compose..."
-docker-compose up -d
+docker compose up -d
 
 echo ""
 echo "⏳ Waiting for services to be ready..."
@@ -50,8 +50,8 @@ echo "🧪 Test Credentials:"
 echo "  After registration, use your username/email and password"
 echo ""
 echo "📋 View logs:"
-echo "  docker-compose logs -f"
+echo "  docker compose logs -f"
 echo ""
 echo "🛑 To stop:"
-echo "  docker-compose down"
+echo "  docker compose down"
 echo ""

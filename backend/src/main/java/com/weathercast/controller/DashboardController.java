@@ -120,6 +120,7 @@ public class DashboardController {
                 .defaultCity("London")
                 .defaultCountryCode("GB")
                 .forecastDays(5)
+                .use24Hour(true)
                 .build();
         UserPreferencesDto reset = preferencesService.updatePreferencesByUsername(
                 userDetails.getUsername(), defaults);
