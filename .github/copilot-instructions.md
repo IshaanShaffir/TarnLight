@@ -1,8 +1,8 @@
-# WeatherCast Custom Instructions
+# TarnLight Custom Instructions
 
 ## Project Overview
 
-WeatherCast draws the real sky over a city and lets you scrub through the next 48 hours. The Next.js frontend fetches weather directly from Open-Meteo; the Spring Boot backend handles accounts, preferences, and saved and shared cities.
+TarnLight draws the real sky over a city and lets you scrub through the next 48 hours. The Next.js frontend fetches weather directly from Open-Meteo; the Spring Boot backend handles accounts, preferences, and saved and shared cities.
 
 ## Tech Stack Reference
 

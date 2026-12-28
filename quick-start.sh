@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# WeatherCast Quick Start Script
-# This script sets up and starts the WeatherCast application
+# TarnLight Quick Start Script
+# This script sets up and starts the TarnLight application
 
 set -e
 
-echo "🌤️  WeatherCast - Quick Start"
+echo "🌤️  TarnLight - Quick Start"
 echo "=============================="
 echo ""
 

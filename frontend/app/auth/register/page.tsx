@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthForm } from "@/components/AuthForm";
 
 export const metadata: Metadata = {
-  title: "Create account | WeatherCast",
+  title: "Create account | TarnLight",
 };
 
 export default function RegisterPage() {

@@ -1,5 +1,6 @@
 package com.weathercast.controller;
 
+import jakarta.validation.Valid;
 import com.weathercast.dto.FavouriteLocationDto;
 import com.weathercast.service.FavouriteLocationService;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,7 @@ public class FavouriteLocationController {
     @PostMapping
     public ResponseEntity<FavouriteLocationDto> addFavourite(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody FavouriteLocationDto dto) {
+            @Valid @RequestBody FavouriteLocationDto dto) {
         log.debug("Adding favourite for user: {} - city: {}", userDetails.getUsername(), dto.getCity());
         FavouriteLocationDto favourite = favouriteService.addFavourite(userDetails.getUsername(), dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(favourite);
@@ -54,7 +55,7 @@ public class FavouriteLocationController {
     public ResponseEntity<FavouriteLocationDto> updateFavourite(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long id,
-            @RequestBody FavouriteLocationDto dto) {
+            @Valid @RequestBody FavouriteLocationDto dto) {
         log.debug("Updating favourite {} for user: {}", id, userDetails.getUsername());
         FavouriteLocationDto favourite = favouriteService.updateFavourite(userDetails.getUsername(), id, dto);
         return ResponseEntity.ok(favourite);

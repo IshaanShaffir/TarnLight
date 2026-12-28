@@ -26,6 +26,8 @@ node_modules/
 # Next.js
 .next/
 out/
+# Written by next dev for coding tools
+frontend/AGENTS.md
 
 # Maven
 .m2/

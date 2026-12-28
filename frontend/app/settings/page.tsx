@@ -175,7 +175,7 @@ function Password() {
     mutationFn: () => changePassword(form.current, form.next),
     onSuccess: () => {
       setForm(empty);
-      toast("Password changed");
+      toast("Password changed. Other devices are signed out.");
     },
   });
   return (

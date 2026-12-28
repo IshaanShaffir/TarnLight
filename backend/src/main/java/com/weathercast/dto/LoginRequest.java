@@ -1,6 +1,7 @@
 package com.weathercast.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +14,7 @@ import lombok.NoArgsConstructor;
 public class LoginRequest {
 
     @NotBlank(message = "Username or email is required")
+    @Size(max = 100, message = "That username or email is too long")
     private String usernameOrEmail;
 
     @NotBlank(message = "Password is required")

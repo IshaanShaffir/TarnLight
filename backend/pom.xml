@@ -15,7 +15,7 @@
     <groupId>com.weathercast</groupId>
     <artifactId>weathercast-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>WeatherCast Backend</name>
+    <name>TarnLight Backend</name>
     <description>Weather application backend with Spring Boot</description>
     
     <properties>

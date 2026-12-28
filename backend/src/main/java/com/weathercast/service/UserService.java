@@ -68,7 +68,7 @@ public class UserService {
         // Generate new token if username changed
         String newToken = null;
         if (usernameChanged) {
-            newToken = jwtTokenProvider.generateToken(newUsername, user.getTokenVersion());
+            newToken = jwtTokenProvider.generateToken(user);
             log.info("Generated new token for changed username: {}", newUsername);
         }
 
@@ -76,10 +76,11 @@ public class UserService {
     }
 
     /**
-     * Change user password
+     * Change the password and sign out every other device, in case one of them is why it changed.
+     * Returns a new token for this device.
      */
     @Transactional
-    public void changePassword(String username, ChangePasswordRequest request) {
+    public String changePassword(String username, ChangePasswordRequest request) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> ApiException.notFound("User not found: " + username));
 
@@ -90,8 +91,10 @@ public class UserService {
 
         // Update password
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         log.info("Password changed for user: {}", username);
+        return jwtTokenProvider.generateToken(user);
     }
 
     /**

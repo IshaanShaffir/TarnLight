@@ -2,6 +2,7 @@ package com.weathercast.config;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
+import com.weathercast.security.AbuseFilter;
 import com.weathercast.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 
 import java.util.Arrays;
 import java.util.List;
@@ -34,6 +36,9 @@ public class SecurityConfig {
 
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Autowired
+    private AbuseFilter abuseFilter;
 
     @Value("${cors.allowed-origins:http://localhost:3000}")
     private String corsAllowedOrigins;
@@ -65,9 +70,12 @@ public class SecurityConfig {
                         .requestMatchers("/").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/auth/**").permitAll()
-                        .requestMatchers("/weather/**").permitAll()
+                        // These spend the OpenWeatherMap allowance and the website doesn't use them, so they
+                        // are closed to everyone. Don't open them without a limit on how often they're called.
+                        .requestMatchers("/weather/**", "/dashboard", "/dashboard/city", "/dashboard/coords",
+                                "/dashboard/search").denyAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/health").permitAll()
                         .requestMatchers("/dashboard/**").authenticated()
                         .requestMatchers("/favourites/**").authenticated()
                         .requestMatchers("/sharing/**").authenticated()
@@ -81,6 +89,8 @@ public class SecurityConfig {
                     response.getWriter().write("{\"message\":\"Please sign in again\"}");
                 }))
                 .authenticationProvider(authenticationProvider())
+                // After CORS, so the browser is allowed to read why it was turned away
+                .addFilterAfter(abuseFilter, CorsFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
