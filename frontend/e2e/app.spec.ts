@@ -373,6 +373,40 @@ test("saved places without coordinates are looked up and repaired", async ({
   });
 });
 
+test("one reading shows at a time, and you can switch", async ({ page }) => {
+  await remember(page, { place: LISBON });
+  await page.goto("/");
+  // It's a windy day, so it opens on the wind.
+  await expect(page.getByText("From the W", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sun", exact: true }).click();
+  await expect(page.getByText("08:00 to 17:00")).toBeVisible();
+  await expect(page.getByText("From the W", { exact: true })).toBeHidden();
+});
+
+test("a phone starts with three days and can show the week", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await remember(page, { place: LISBON });
+  await page.goto("/");
+  const days = page.getByRole("table").getByRole("rowheader");
+  await expect(days).toHaveCount(3);
+  await page.getByRole("button", { name: "Show all 7 days" }).click();
+  await expect(days).toHaveCount(7);
+});
+
+test("tall screens have no gap above the timeline", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  await remember(page, { place: LISBON });
+  await page.goto("/");
+  const week = await page.getByRole("table").boundingBox();
+  const next = await page
+    .getByRole("heading", { name: "Next 48 hours" })
+    .boundingBox();
+  if (!week || !next) throw new Error("Missing panels");
+  expect(next.y - week.y - week.height).toBeLessThan(120);
+});
+
 test("nothing spills off a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await remember(page, { place: LISBON });

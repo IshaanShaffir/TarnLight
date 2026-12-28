@@ -200,11 +200,12 @@ export function Places({
     onSelect,
     glance: glances.data?.get(at(place)),
   });
+  // On phones, a row to swipe through instead of a wall of cards.
+  const swipe =
+    "max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:scroll-px-4 max-sm:gap-3 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-4 max-sm:*:w-40 max-sm:*:shrink-0 max-sm:*:snap-start";
   const grid =
-    "grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]";
-  // Always a handful, so these can stretch to fill the row.
-  const filled =
-    "grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))]";
+    "gap-4 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]";
+  const filled = "gap-4 sm:grid sm:grid-cols-3 xl:grid-cols-6";
 
   return (
     <div className="space-y-8">
@@ -223,7 +224,7 @@ export function Places({
       {mine.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Your places</h2>
-          <ul className={grid}>
+          <ul className={`${grid} ${swipe}`}>
             {mine.map((place) => (
               <PlaceCard key={place.id} {...card(place)}>
                 <button
@@ -250,7 +251,7 @@ export function Places({
       {theirs.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Shared with you</h2>
-          <ul className={grid}>
+          <ul className={`${grid} ${swipe}`}>
             {theirs.map((place) => (
               <PlaceCard
                 key={place.shareId}
@@ -273,7 +274,7 @@ export function Places({
       {elsewhere.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Elsewhere right now</h2>
-          <ul className={filled}>
+          <ul className={`${filled} ${swipe}`}>
             {elsewhere.map((place) => (
               <PlaceCard key={place.name} {...card(place)} />
             ))}

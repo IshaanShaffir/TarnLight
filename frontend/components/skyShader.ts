@@ -68,6 +68,13 @@ float snowLayer(vec2 p, float scale, float speed, float seed) {
   return smoothstep(size, size * 0.3, length(fract(p) - centre)) * step(1.0 - snow * 0.75, r);
 }
 
+// On tall, narrow screens the text is on the left, so the sun and moon keep to the
+// right and sit higher once they are up, beside the temperature.
+vec2 inView(vec2 body, float aspect) {
+  if (aspect > 0.72) return body;
+  return vec2(0.78 + (body.x - 0.53) * 0.35, body.y * 0.5 + 0.27 * smoothstep(0.0, 0.16, body.y));
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / resolution;
   // Scrolling tilts the camera down, so the land rises
@@ -76,8 +83,10 @@ void main() {
   float up = (uv.y - base) / (1.0 - base);
   // Work in units of sky height so the scene keeps its proportions on any screen.
   vec2 scene = vec2(uv.x * aspect / (1.0 - base), up);
-  vec2 sunAt = vec2(sun.x * aspect / (1.0 - base), sun.y);
-  vec2 moonAt = vec2(moon.x * aspect / (1.0 - base), moon.y);
+  vec2 sunSeen = inView(sun, aspect);
+  vec2 sunAt = vec2(sunSeen.x * aspect / (1.0 - base), sunSeen.y);
+  vec2 moonSeen = inView(moon, aspect);
+  vec2 moonAt = vec2(moonSeen.x * aspect / (1.0 - base), moonSeen.y);
 
   vec3 color = mix(horizon, middle, smoothstep(0.0, 0.42, up));
   color = mix(color, zenith, smoothstep(0.3, 1.0, up));
@@ -143,13 +152,14 @@ void main() {
   float sunUp = smoothstep(-0.16, 0.02, sun.y);
   vec3 sunColor = mix(vec3(1.0, 0.5, 0.24), vec3(1.0, 0.93, 0.8), smoothstep(0.0, 0.35, sun.y));
   float clearness = 1.0 - cloud * 0.72;
-  color += sunColor * exp(-away * 3.0) * 0.5 * sunUp * clearness;
-  // Blended, not added: adding clips the blue first and leaves a green ring.
-  color = mix(color, mix(sunColor, vec3(1.0, 0.985, 0.94), smoothstep(0.1, 0.5, sun.y) * 0.8), min(exp(-away * 11.0) * 1.35, 1.0) * sunUp * clearness);
-  color = mix(color, mix(sunColor, vec3(1.0, 0.985, 0.94), smoothstep(0.1, 0.5, sun.y) * 0.8), smoothstep(0.044, 0.034, away) * sunUp * (1.0 - smoothstep(0.75, 1.0, cloud)));
+  // Screened, not added: adding clips to white and leaves the disc darker than its glow
+  color = 1.0 - (1.0 - min(color, 1.0)) * (1.0 - sunColor * exp(-away * 3.0) * 0.42 * sunUp * clearness);
+  color = mix(color, sunColor, min(exp(-away * 10.0) * 1.1, 0.9) * sunUp * clearness);
+  vec3 core = mix(sunColor, vec3(1.0, 0.98, 0.92), 0.6 + 0.35 * smoothstep(0.0, 0.4, sun.y));
+  color = mix(color, core, smoothstep(0.044, 0.034, away) * sunUp * (1.0 - smoothstep(0.75, 1.0, cloud)));
 
   color = mix(color, cloudColor, veil * 0.94);
-  color += sunColor * exp(-away * 5.0) * 0.42 * sunUp * veil * (1.0 - cloud * 0.8);
+  color = 1.0 - (1.0 - min(color, 1.0)) * (1.0 - sunColor * exp(-away * 5.0) * 0.42 * sunUp * veil * (1.0 - cloud * 0.8));
 
   // Mountains, paler with distance
   float px = 1.5 / resolution.y;

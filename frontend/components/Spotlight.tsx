@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { moonPhase, phaseName, sunPosition } from "@/lib/sky";
 import {
   clock,
@@ -18,33 +18,27 @@ import {
   type Place,
 } from "@/lib/weather";
 
+/** One reading: a large picture of it, the number, and what it means. */
 function Instrument({
-  title,
   value,
   unit,
   note,
-  className = "",
   children,
 }: {
-  title: string;
   value: ReactNode;
   unit?: string;
   note?: string;
-  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section
-      className={`frame rise-in-view flex min-h-56 flex-col overflow-hidden p-4 ${className}`}
-    >
-      <h3 className="text-soft">{title}</h3>
-      <div className="relative my-2 min-h-0 flex-1">{children}</div>
-      <p className="relative text-2xl font-medium tabular-nums">
+    <div className="rise flex flex-1 flex-col">
+      <div className="relative my-5 min-h-52 flex-1">{children}</div>
+      <p className="relative text-[1.7rem] font-medium tabular-nums sm:text-4xl">
         {value}
-        {unit && <span className="ml-1 text-base text-ink/85">{unit}</span>}
+        {unit && <span className="ml-1.5 text-xl text-ink/85">{unit}</span>}
       </p>
-      {note && <p className="relative text-sm text-ink/85">{note}</p>}
-    </section>
+      {note && <p className="relative mt-1 text-lg text-ink/85">{note}</p>}
+    </div>
   );
 }
 
@@ -99,15 +93,14 @@ function SunPath({
 
   return (
     <Instrument
-      title="Sun"
-      className="col-span-2"
       value={`${time(day.sunrise)} to ${time(day.sunset)}`}
       note={`${Math.floor(daylight / 3600)} h ${Math.round((daylight % 3600) / 60)} min of daylight`}
     >
       <svg
         aria-hidden="true"
         viewBox={`0 0 ${W} ${H}`}
-        className="absolute inset-0 size-full overflow-visible"
+        preserveAspectRatio="none"
+        className="absolute inset-0 size-full overflow-visible *:[vector-effect:non-scaling-stroke]"
       >
         <clipPath id={clip}>
           <rect width={W} height={y(0)} />
@@ -126,17 +119,15 @@ function SunPath({
           className="stroke-sun"
         />
         <line x1={0} x2={W} y1={y(0)} y2={y(0)} className="stroke-line" />
-        <g transform={`translate(${x(epoch)} ${y(now)})`}>
-          {now > 0 && <circle r={15} className="fill-sun/25" />}
-          <circle
-            r={7}
-            strokeWidth={2}
-            className={
-              now > 0 ? "fill-sun stroke-ground" : "fill-ground stroke-soft"
-            }
-          />
-        </g>
       </svg>
+      <span
+        aria-hidden
+        className={`absolute size-5 -translate-1/2 rounded-full border-3 ${now > 0 ? "border-ground bg-sun shadow-[0_0_0_0.6rem] shadow-sun/25" : "border-soft bg-ground"}`}
+        style={{
+          left: `${(x(epoch) / W) * 100}%`,
+          top: `${(y(now) / H) * 100}%`,
+        }}
+      />
     </Instrument>
   );
 }
@@ -152,7 +143,6 @@ function Moon({ epoch, latitude }: { epoch: number; latitude: number }) {
   const inner = lit > 0.5 ? limb : 1 - limb;
   return (
     <Instrument
-      title="Moon"
       value={Math.round(lit * 100)}
       unit="% lit"
       note={phaseName(phase)}
@@ -218,7 +208,6 @@ function Wind({ moment, prefs }: { moment: Moment; prefs: Preferences }) {
 
   return (
     <Instrument
-      title="Wind"
       value={breeze.value}
       unit={breeze.label}
       note={`From the ${compass(moment.windDirection)}`}
@@ -257,14 +246,13 @@ function Humidity({ moment }: { moment: Moment }) {
   const level = moment.humidity;
   return (
     <Instrument
-      title="Humidity"
       value={level}
       unit="%"
       note={level < 30 ? "Dry" : level < 65 ? "Comfortable" : "Damp"}
     >
       <div
         aria-hidden
-        className="glide absolute inset-x-[-1rem] -bottom-32 h-[calc(100%+8rem)]"
+        className="glide absolute -inset-x-5 -bottom-32 h-[calc(100%+8rem)]"
         // The tank's floor sits below the reading, so text stays clear of the surface.
         style={{ transform: `translateY(${(100 - level) * 0.55}%)` }}
       >
@@ -305,7 +293,7 @@ function Uv({ moment }: { moment: Moment }) {
   const uv = Math.round(moment.uv);
   const steps = Array.from({ length: 11 }, (_, i) => i);
   return (
-    <Instrument title="UV index" value={uv} note={uvLevel(uv)}>
+    <Instrument value={uv} note={uvLevel(uv)}>
       <svg
         aria-hidden="true"
         viewBox="0 0 100 62"
@@ -340,7 +328,6 @@ function Pressure({
   );
   return (
     <Instrument
-      title="Pressure"
       value={Math.round(moment.pressure)}
       unit="hPa"
       note={change > 1 ? "Rising" : change < -1 ? "Falling" : "Steady"}
@@ -389,7 +376,6 @@ function Visibility({ moment, prefs }: { moment: Moment; prefs: Preferences }) {
   ];
   return (
     <Instrument
-      title="Visibility"
       value={view.value}
       unit={view.label}
       note={
@@ -418,7 +404,28 @@ function Visibility({ moment, prefs }: { moment: Moment; prefs: Preferences }) {
   );
 }
 
-export function Instruments({
+const READINGS = [
+  ["sun", "Sun"],
+  ["wind", "Wind"],
+  ["humidity", "Humidity"],
+  ["uv", "UV"],
+  ["pressure", "Pressure"],
+  ["visibility", "Visibility"],
+  ["moon", "Moon"],
+] as const;
+type Reading = (typeof READINGS)[number][0];
+
+/** The reading most worth knowing about right now. */
+function mostNotable(moment: Moment, altitude: number): Reading {
+  if (moment.windSpeed >= 10) return "wind";
+  if (moment.visibility < 4000) return "visibility";
+  if (moment.uv >= 6) return "uv";
+  if (moment.humidity >= 85 && moment.temperature >= 22) return "humidity";
+  return altitude > -6 ? "sun" : "moon";
+}
+
+/** Shows one reading at a time, starting with the one that matters most. */
+export function Spotlight({
   place,
   epoch,
   moment,
@@ -431,15 +438,46 @@ export function Instruments({
   forecast: Forecast;
   prefs: Preferences;
 }) {
+  // Decided once, so the panel doesn't change by itself while the timeline moves.
+  const [reading, setReading] = useState<Reading>(() =>
+    mostNotable(
+      moment,
+      sunPosition(epoch, place.latitude, place.longitude).altitude,
+    ),
+  );
   return (
-    <>
-      <SunPath epoch={epoch} place={place} forecast={forecast} prefs={prefs} />
-      <Moon epoch={epoch} latitude={place.latitude} />
-      <Wind moment={moment} prefs={prefs} />
-      <Humidity moment={moment} />
-      <Uv moment={moment} />
-      <Pressure moment={moment} forecast={forecast} />
-      <Visibility moment={moment} prefs={prefs} />
-    </>
+    <section className="frame flex flex-col overflow-hidden p-5 lg:min-h-120">
+      <h2 className="text-lg font-semibold">A closer look</h2>
+      <fieldset className="relative z-10 mt-3 flex flex-wrap gap-1.5">
+        <legend className="sr-only">Reading</legend>
+        {READINGS.map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={reading === id}
+            onClick={() => setReading(id)}
+            className={`rounded-full px-3 py-1.5 font-medium transition-colors ${reading === id ? "bg-ink text-ground" : "bg-lift hover:bg-ink/15"}`}
+          >
+            {name}
+          </button>
+        ))}
+      </fieldset>
+      {reading === "sun" && (
+        <SunPath
+          epoch={epoch}
+          place={place}
+          forecast={forecast}
+          prefs={prefs}
+        />
+      )}
+      {reading === "wind" && <Wind moment={moment} prefs={prefs} />}
+      {reading === "humidity" && <Humidity moment={moment} />}
+      {reading === "uv" && <Uv moment={moment} />}
+      {reading === "pressure" && (
+        <Pressure moment={moment} forecast={forecast} />
+      )}
+      {reading === "visibility" && <Visibility moment={moment} prefs={prefs} />}
+      {reading === "moon" && <Moon epoch={epoch} latitude={place.latitude} />}
+    </section>
   );
 }
