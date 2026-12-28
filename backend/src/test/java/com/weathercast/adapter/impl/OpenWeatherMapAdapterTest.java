@@ -1,6 +1,6 @@
 package com.weathercast.adapter.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.weathercast.dto.WeatherResponse;
 import com.weathercast.exception.ApiException;
 import org.junit.jupiter.api.BeforeEach;
