@@ -1,0 +1,68 @@
+import { degrees, type Preferences, weekday } from "@/lib/units";
+import { condition, type Forecast } from "@/lib/weather";
+import { WeatherIcon } from "./Icon";
+
+export function Week({
+  forecast: { days, timeZone },
+  prefs,
+}: {
+  forecast: Forecast;
+  prefs: Preferences;
+}) {
+  const coldest = Math.min(...days.map((d) => d.low));
+  const span = Math.max(...days.map((d) => d.high)) - coldest || 1;
+  const show = (celsius: number) => degrees(celsius, prefs.temperatureUnit);
+
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-semibold">This week</h2>
+      <table className="w-full tabular-nums">
+        <thead className="sr-only">
+          <tr>
+            <th>Day</th>
+            <th>Conditions</th>
+            <th>Chance of rain or snow</th>
+            <th>Low</th>
+            <th>Range</th>
+            <th>High</th>
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((day, i) => {
+            const { kind, label } = condition(day.code);
+            return (
+              <tr key={day.time} className="border-t border-line">
+                <th scope="row" className="py-3 pr-3 text-left font-medium">
+                  {i === 0 ? "Today" : weekday(day.time, timeZone)}
+                </th>
+                <td className="pr-2" title={label}>
+                  <WeatherIcon kind={kind} />
+                  <span className="sr-only">{label}</span>
+                </td>
+                <td className="pr-3 text-right text-sm text-rain">
+                  {day.precipitationChance >= 5 &&
+                    `${day.precipitationChance}%`}
+                </td>
+                <td className="w-10 text-right text-soft">{show(day.low)}</td>
+                <td aria-hidden className="w-2/5 px-3">
+                  <div className="relative h-1.5 rounded-full bg-lift">
+                    <div
+                      className="absolute inset-y-0 rounded-full bg-sun"
+                      style={{
+                        left: `${((day.low - coldest) / span) * 100}%`,
+                        width: `max(0.375rem, ${((day.high - day.low) / span) * 100}%)`,
+                      }}
+                    />
+                  </div>
+                </td>
+                <td className="w-10 text-right font-medium">
+                  {show(day.high)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}

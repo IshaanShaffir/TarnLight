@@ -10,21 +10,6 @@ jobs:
   backend-test:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: weathercast_test
-          POSTGRES_USER: test_user
-          POSTGRES_PASSWORD: test_password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
     steps:
       - uses: actions/checkout@v4
 
@@ -52,7 +37,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
@@ -64,11 +49,19 @@ jobs:
         working-directory: ./frontend
         run: npm run lint
 
+      - name: Typecheck and Unit Tests
+        working-directory: ./frontend
+        run: npx next typegen && npm run typecheck && npm test
+
       - name: Build Frontend
         working-directory: ./frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8080/api
         run: npm run build
+
+      - name: End-to-end Tests
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium && npm run test:e2e
 
   docker-build:
     runs-on: ubuntu-latest

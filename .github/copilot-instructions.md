@@ -2,12 +2,12 @@
 
 ## Project Overview
 
-WeatherCast is a modern weather web application built with Java Spring Boot backend and Next.js frontend. Sprint 1 implements user accounts and authentication.
+WeatherCast draws the real sky over a city and lets you scrub through the next 48 hours. The Next.js frontend fetches weather directly from Open-Meteo; the Spring Boot backend handles accounts, preferences, and saved and shared cities.
 
 ## Tech Stack Reference
 
 **Backend**: Java 17, Spring Boot 3, PostgreSQL, Flyway, JWT, Swagger
-**Frontend**: Next.js, TypeScript, Tailwind CSS, React Query, Axios
+**Frontend**: Next.js, TypeScript, Tailwind CSS, TanStack Query, Axios, WebGL
 **DevOps**: Docker, Docker Compose, GitHub Actions
 
 ## Key Directories
@@ -21,7 +21,7 @@ WeatherCast is a modern weather web application built with Java Spring Boot back
 ### Quick Start (Docker)
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Manual Start
