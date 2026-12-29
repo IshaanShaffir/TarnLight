@@ -147,6 +147,40 @@ interface WaymarkedResult {
 /** Named trails that aren't signed routes come as ways or sets of ways. */
 const isPath = (type?: string) => type === "way" || type === "wayset";
 
+const COUNTRY = /,?\s*\b(canada|usa|united states)$/i;
+const REGIONS = Object.fromEntries(
+  (
+    "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|" +
+    "NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|" +
+    "QC Quebec|SK Saskatchewan|YT Yukon|AK Alaska|AZ Arizona|CA California|CO Colorado|" +
+    "ID Idaho|MT Montana|NM New Mexico|NV Nevada|NH New Hampshire|NY New York|OR Oregon|" +
+    "UT Utah|VT Vermont|WA Washington|WY Wyoming"
+  )
+    .split("|")
+    .map((region) => [region.slice(0, 2).toLowerCase(), region.slice(3)]),
+);
+
+/**
+ * "Spectrum Lake BC" names a trail and where it is. Trail names rarely hold the
+ * region, so it is searched apart and used to put local results first.
+ */
+export function splitRegion(query: string) {
+  const text = query.trim().replace(COUNTRY, "");
+  const words = text.split(/[\s,]+/);
+  const flat = text.toLowerCase().replace(/\s+/g, " ");
+  for (let take = Math.min(4, words.length - 1); take > 0; take--) {
+    const tail = words.slice(-take).join(" ").toLowerCase();
+    const named = Object.values(REGIONS).find(
+      (region) => region.toLowerCase() === tail,
+    );
+    // "Mount Washington" is a mountain, but "Mount Hood, Oregon" is in Oregon
+    const after = [",", ", "].some((comma) => flat.endsWith(comma + tail));
+    const region = REGIONS[tail] ?? (named && (take > 1 || after) && named);
+    if (region) return { name: words.slice(0, -take).join(" "), region };
+  }
+  return { name: text, region: null };
+}
+
 /**
  * Signed routes come from Waymarked Trails and everything else from Photon. Both
  * search OpenStreetMap, so either one alone is still useful if the other is down.
@@ -160,8 +194,9 @@ export async function searchTrails(
     if (!response.ok) throw new Error(`Search ${response.status}`);
     return response.json();
   };
+  const { name: wanted, region } = splitRegion(query);
   const routes = ask(
-    `https://hiking.waymarkedtrails.org/api/v1/list/search?${new URLSearchParams({ query, limit: "10" })}`,
+    `https://hiking.waymarkedtrails.org/api/v1/list/search?${new URLSearchParams({ query: wanted, limit: "10" })}`,
   ).then((data: { results: WaymarkedResult[] }) =>
     data.results.map(
       ({ type, id, name, ref }): SearchResult => ({
@@ -176,7 +211,7 @@ export async function searchTrails(
     "highway:path highway:footway highway:bridleway highway:track highway:cycleway highway:steps natural:peak natural:volcano natural:water place boundary:national_park leisure:nature_reserve";
   const others = ask(
     `https://photon.komoot.io/api/?${new URLSearchParams([
-      ["q", query],
+      ["q", region ? `${wanted} ${region}` : wanted],
       ["limit", "12"],
       ["lang", "en"],
       ...kinds.split(" ").map((kind) => ["osm_tag", kind]),
@@ -206,7 +241,7 @@ export async function searchTrails(
     throw new Error("Search isn't responding");
   const plain = (name: string) =>
     name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const asked = plain(query);
+  const asked = plain(wanted);
   const words = asked.split(/\s+/);
   /** 0 for the very name, 1 if it starts that way, 2 if it has every word. */
   const distanceFrom = (name: string) => {
@@ -215,6 +250,9 @@ export async function searchTrails(
     if (n.startsWith(asked)) return 1;
     return words.every((word) => n.includes(word)) ? 2 : 3;
   };
+  /** Results from another region go after local ones that match as well. */
+  const elsewhere = (detail: string) =>
+    region !== null && detail.includes(",") && !detail.includes(region);
   const seen = new Set<string>();
   return found
     .flatMap((f) => (f.status === "fulfilled" ? f.value : []))
@@ -223,7 +261,11 @@ export async function searchTrails(
       const key = `${type}${name}${detail}`;
       return !seen.has(key) && seen.add(key);
     })
-    .sort((a, b) => distanceFrom(a.name) - distanceFrom(b.name));
+    .sort(
+      (a, b) =>
+        distanceFrom(a.name) - distanceFrom(b.name) ||
+        Number(elsewhere(a.detail)) - Number(elsewhere(b.detail)),
+    );
 }
 
 const metres = (a: Point, b: Point) =>
