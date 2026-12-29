@@ -267,3 +267,29 @@ test("a region after the name is searched apart from it", async () => {
   const photon = urlOf("photon");
   assert.equal(photon.searchParams.get("q"), "spectrum lake British Columbia");
 });
+
+test("places still come up when Photon is down", async () => {
+  fakeServers({
+    "https://hiking.waymarkedtrails.org": {
+      results: [
+        { id: 1, name: "Specht" },
+        { id: 2, name: "Spectacle Lake Trail" },
+      ],
+    },
+    "https://geocoding-api.open-meteo.com": {
+      results: [
+        {
+          name: "Spectrum Lake",
+          admin1: "British Columbia",
+          country: "Canada",
+          latitude: 50.13,
+          longitude: -118.43,
+        },
+      ],
+    },
+  });
+  const [first] = await searchTrails("spectrum lake BC");
+  assert.equal(first.type, "place");
+  assert.equal(first.name, "Spectrum Lake");
+  assert.equal(first.detail, "British Columbia, Canada");
+});

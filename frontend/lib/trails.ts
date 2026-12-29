@@ -144,18 +144,27 @@ interface WaymarkedResult {
   ref?: string;
 }
 
+interface GeoName {
+  name: string;
+  admin1?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+}
+
 /** Named trails that aren't signed routes come as ways or sets of ways. */
 const isPath = (type?: string) => type === "way" || type === "wayset";
 
 const COUNTRY = /,?\s*\b(canada|usa|united states)$/i;
+const PROVINCES =
+  "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|" +
+  "NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|" +
+  "QC Quebec|SK Saskatchewan|YT Yukon";
+const STATES =
+  "AK Alaska|AZ Arizona|CA California|CO Colorado|ID Idaho|MT Montana|NM New Mexico|" +
+  "NV Nevada|NH New Hampshire|NY New York|OR Oregon|UT Utah|VT Vermont|WA Washington|WY Wyoming";
 const REGIONS = Object.fromEntries(
-  (
-    "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|" +
-    "NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|" +
-    "QC Quebec|SK Saskatchewan|YT Yukon|AK Alaska|AZ Arizona|CA California|CO Colorado|" +
-    "ID Idaho|MT Montana|NM New Mexico|NV Nevada|NH New Hampshire|NY New York|OR Oregon|" +
-    "UT Utah|VT Vermont|WA Washington|WY Wyoming"
-  )
+  `${PROVINCES}|${STATES}`
     .split("|")
     .map((region) => [region.slice(0, 2).toLowerCase(), region.slice(3)]),
 );
@@ -235,10 +244,35 @@ export async function searchTrails(
           : [{ type: "place", name: p.name, detail, latitude, longitude }];
       }),
   );
-  const found = await Promise.allSettled([routes, others]);
+  // Photon is one free server and is sometimes down, so places also come from
+  // Open-Meteo's place names, which cover towns, lakes and peaks.
+  const country = region && (PROVINCES.includes(region) ? "CA" : "US");
+  const named = ask(
+    `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({
+      name: wanted,
+      count: "8",
+      language: "en",
+      ...(country ? { countryCode: country } : {}),
+    })}`,
+  ).then((data: { results?: GeoName[] }) =>
+    (data.results ?? []).map(
+      ({ name, admin1, country, latitude, longitude }): SearchResult => ({
+        type: "place",
+        name,
+        detail: [admin1, country].filter(Boolean).join(", "),
+        latitude,
+        longitude,
+      }),
+    ),
+  );
+  const found = await Promise.allSettled([routes, others, named]);
   signal?.throwIfAborted();
   if (found.every((f) => f.status === "rejected"))
     throw new Error("Search isn't responding");
+  const [fromRoutes, fromPhoton, fromNames] = found.map((f) =>
+    f.status === "fulfilled" ? f.value : [],
+  );
+  const places = fromPhoton.length ? fromPhoton : fromNames;
   const plain = (name: string) =>
     name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const asked = plain(wanted);
@@ -254,18 +288,16 @@ export async function searchTrails(
   const elsewhere = (detail: string) =>
     region !== null && detail.includes(",") && !detail.includes(region);
   const seen = new Set<string>();
-  return found
-    .flatMap((f) => (f.status === "fulfilled" ? f.value : []))
-    .filter(({ type, name, detail }) => {
-      // One trail is often many pieces with the same name
-      const key = `${type}${name}${detail}`;
-      return !seen.has(key) && seen.add(key);
-    })
-    .sort(
-      (a, b) =>
-        distanceFrom(a.name) - distanceFrom(b.name) ||
-        Number(elsewhere(a.detail)) - Number(elsewhere(b.detail)),
-    );
+  const results = [...fromRoutes, ...places].filter((result) => {
+    // One trail is often many pieces with the same name
+    const key = `${result.type}${result.name}${result.detail}`;
+    return !seen.has(key) && seen.add(key);
+  });
+  return results.sort(
+    (a, b) =>
+      distanceFrom(a.name) - distanceFrom(b.name) ||
+      Number(elsewhere(a.detail)) - Number(elsewhere(b.detail)),
+  );
 }
 
 const metres = (a: Point, b: Point) =>
