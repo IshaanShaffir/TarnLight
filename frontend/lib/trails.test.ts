@@ -7,6 +7,7 @@ import {
   planWalk,
   positionAt,
   searchTrails,
+  splitRegion,
   stepAt,
   trailsNear,
 } from "./trails.ts";
@@ -230,4 +231,39 @@ test("signed routes near a place aren't crowded out by paths", async () => {
   assert.equal(outs.length, 2, "routes and paths are capped apart");
   assert.ok(query.indexOf("relation") < query.indexOf("way["));
   assert.ok(query.includes("path|footway|bridleway|track|cycleway"));
+});
+
+test("a region after the name is searched apart from it", async () => {
+  assert.deepEqual(splitRegion("spectrum lake BC"), {
+    name: "spectrum lake",
+    region: "British Columbia",
+  });
+  assert.equal(splitRegion("Mount Hood, Oregon").region, "Oregon");
+  assert.equal(splitRegion("Mount Washington").name, "Mount Washington");
+  assert.equal(splitRegion("Grand Canyon USA").name, "Grand Canyon");
+
+  const asked = fakeServers({
+    "https://hiking.waymarkedtrails.org": { results: [] },
+    "https://photon.komoot.io": {
+      features: [
+        { name: "Spectrum Lake", state: "Ontario", country: "Canada" },
+        {
+          name: "Spectrum Lake",
+          state: "British Columbia",
+          country: "Canada",
+        },
+      ].map((properties, i) => ({
+        properties: { ...properties, osm_id: i, osm_key: "natural" },
+        geometry: { coordinates: [-118.5, 50.1] },
+      })),
+    },
+  });
+  const found = await searchTrails("spectrum lake BC");
+  assert.equal(found[0].detail, "British Columbia, Canada");
+  const urlOf = (host: string) =>
+    new URL(asked.find((a) => a.url.includes(host))?.url ?? "");
+  const routes = urlOf("waymarked");
+  assert.equal(routes.searchParams.get("query"), "spectrum lake");
+  const photon = urlOf("photon");
+  assert.equal(photon.searchParams.get("q"), "spectrum lake British Columbia");
 });
