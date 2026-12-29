@@ -293,10 +293,7 @@ export async function searchTrails(
     const key = `${result.type}${result.name}${result.detail}`;
     return !seen.has(key) && seen.add(key);
   });
-  // Route search adds near spellings, which only help when nothing matches
-  const matching = results.filter((r) => distanceFrom(r.name) < 3);
-  const shown = matching.length ? matching : results;
-  return shown.sort(
+  return results.sort(
     (a, b) =>
       distanceFrom(a.name) - distanceFrom(b.name) ||
       Number(elsewhere(a.detail)) - Number(elsewhere(b.detail)),

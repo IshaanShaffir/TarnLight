@@ -288,20 +288,8 @@ test("places still come up when Photon is down", async () => {
       ],
     },
   });
-  const found = await searchTrails("spectrum lake BC");
-  assert.deepEqual(
-    found.map((r) => [r.type, r.name, r.detail]),
-    [["place", "Spectrum Lake", "British Columbia, Canada"]],
-  );
-});
-
-test("near spellings show only when nothing matches", async () => {
-  fakeServers({
-    "https://hiking.waymarkedtrails.org": {
-      results: [{ id: 1, name: "Specht" }],
-    },
-  });
-  const found = await searchTrails("spectrum lake");
-  const names = found.map((r) => r.name);
-  assert.deepEqual(names, ["Specht"]);
+  const [first] = await searchTrails("spectrum lake BC");
+  assert.equal(first.type, "place");
+  assert.equal(first.name, "Spectrum Lake");
+  assert.equal(first.detail, "British Columbia, Canada");
 });
