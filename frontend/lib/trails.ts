@@ -14,6 +14,8 @@ const LONGEST = 24_000;
 /** Further than this, few people would go there and back in a day. */
 const THERE_AND_BACK = 14_000;
 const SPACING = 25;
+/** Ways people walk as trails, not only those mapped as paths. */
+const TRAIL_HIGHWAYS = "path|footway|bridleway|track|cycleway";
 
 export type Point = [latitude: number, longitude: number];
 
@@ -93,9 +95,11 @@ export async function trailsNear(
 ): Promise<TrailSummary[]> {
   const near = (radius: number) =>
     `(around:${radius},${latitude},${longitude})`;
+  // Routes go out first and apart from the paths: Overpass lists ways before
+  // relations, so one cap on both let busy areas lose every signed route.
   const found = await overpass(
-    `(relation["route"~"^(hiking|foot)$"]["name"]${near(15000)};` +
-      `way["highway"="path"]["name"]${near(10000)};);out tags center 600;`,
+    `relation["route"~"^(hiking|foot)$"]["name"]${near(15000)};out tags center 300;` +
+      `way["highway"~"^(${TRAIL_HIGHWAYS})$"]["name"]["footway"!~"^(sidewalk|crossing)$"]${near(10000)};out tags center 3000;`,
     signal,
   );
   const names = new Set<string>();
@@ -133,6 +137,16 @@ export type SearchResult =
       longitude: number;
     };
 
+interface WaymarkedResult {
+  type?: string;
+  id: number;
+  name?: string;
+  ref?: string;
+}
+
+/** Named trails that aren't signed routes come as ways or sets of ways. */
+const isPath = (type?: string) => type === "way" || type === "wayset";
+
 /**
  * Signed routes come from Waymarked Trails and everything else from Photon. Both
  * search OpenStreetMap, so either one alone is still useful if the other is down.
@@ -147,23 +161,23 @@ export async function searchTrails(
     return response.json();
   };
   const routes = ask(
-    `https://hiking.waymarkedtrails.org/api/v1/list/search?${new URLSearchParams({ query, limit: "6" })}`,
-  ).then((data: { results: { id: number; name?: string; ref?: string }[] }) =>
+    `https://hiking.waymarkedtrails.org/api/v1/list/search?${new URLSearchParams({ query, limit: "10" })}`,
+  ).then((data: { results: WaymarkedResult[] }) =>
     data.results.map(
-      ({ id, name, ref }): SearchResult => ({
+      ({ type, id, name, ref }): SearchResult => ({
         type: "trail",
-        id: `r${id}`,
+        id: `${isPath(type) ? "w" : "r"}${id}`,
         name: name ?? ref ?? "Unnamed route",
-        detail: "Signed route",
+        detail: isPath(type) ? "Path" : "Signed route",
       }),
     ),
   );
   const kinds =
-    "highway:path highway:footway highway:steps natural:peak natural:volcano natural:water place boundary:national_park leisure:nature_reserve";
+    "highway:path highway:footway highway:bridleway highway:track highway:cycleway highway:steps natural:peak natural:volcano natural:water place boundary:national_park leisure:nature_reserve";
   const others = ask(
     `https://photon.komoot.io/api/?${new URLSearchParams([
       ["q", query],
-      ["limit", "8"],
+      ["limit", "12"],
       ["lang", "en"],
       ...kinds.split(" ").map((kind) => ["osm_tag", kind]),
     ])}`,

@@ -6,7 +6,9 @@ import {
   type Point,
   planWalk,
   positionAt,
+  searchTrails,
   stepAt,
+  trailsNear,
 } from "./trails.ts";
 import {
   conditionsAt,
@@ -146,4 +148,86 @@ test("the day's outlook follows you up the hill", () => {
   const hazards = hazardsAlong(day(0), walk, 6 * 3600);
   assert.equal(hazards[0], "rain");
   assert.equal(hazards[walk.top], "snow");
+});
+
+/** Answers fetch from a table of address starts, and keeps what was asked. */
+function fakeServers(answers: Record<string, unknown>) {
+  const asked: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    asked.push({ url, body: String(init?.body ?? "") });
+    const key = Object.keys(answers).find((start) => url.startsWith(start));
+    return new Response(JSON.stringify(key ? answers[key] : {}), {
+      status: key ? 200 : 404,
+    });
+  }) as typeof fetch;
+  return asked;
+}
+
+test("search opens named paths as paths, not as unrelated routes", async () => {
+  const asked = fakeServers({
+    "https://hiking.waymarkedtrails.org": {
+      results: [
+        { type: "relation", id: 11, name: "Knox Mountain Loop" },
+        { type: "wayset", id: 22, name: "Knox Mountain Apex Trail" },
+        { id: 33, name: "Knox Mountain Ridge" },
+      ],
+    },
+    "https://photon.komoot.io": {
+      features: [
+        {
+          properties: {
+            osm_id: 44,
+            osm_key: "highway",
+            osm_value: "track",
+            name: "Knox Mountain Fire Road",
+            state: "British Columbia",
+          },
+          geometry: { coordinates: [-119.46, 49.9] },
+        },
+      ],
+    },
+  });
+  const found = await searchTrails("Knox Mountain");
+  const ids = Object.fromEntries(found.map((r) => [r.name, "id" in r && r.id]));
+  assert.equal(ids["Knox Mountain Loop"], "r11");
+  assert.equal(ids["Knox Mountain Apex Trail"], "w22");
+  assert.equal(ids["Knox Mountain Ridge"], "r33");
+  assert.equal(ids["Knox Mountain Fire Road"], "w44");
+  const photon = new URL(
+    asked.find((a) => a.url.includes("photon"))?.url ?? "",
+  );
+  for (const kind of ["track", "bridleway", "cycleway"])
+    assert.ok(
+      photon.searchParams.getAll("osm_tag").includes(`highway:${kind}`),
+    );
+});
+
+test("signed routes near a place aren't crowded out by paths", async () => {
+  const centre = { lat: 49.9, lon: -119.46 };
+  const asked = fakeServers({
+    "https://overpass-api.de": {
+      elements: [
+        {
+          type: "relation",
+          id: 1,
+          tags: { name: "Myra Canyon Trestles" },
+          center: centre,
+        },
+        ...Array.from({ length: 900 }, (_, i) => ({
+          type: "way",
+          id: 100 + i,
+          tags: { name: `Path ${i}` },
+          center: centre,
+        })),
+      ],
+    },
+  });
+  const trails = await trailsNear(49.9, -119.46);
+  assert.equal(trails[0].name, "Myra Canyon Trestles");
+  assert.equal(trails.length, 901);
+  const query = new URLSearchParams(asked[0].body).get("data") ?? "";
+  const outs = [...query.matchAll(/out tags center (\d+)/g)];
+  assert.equal(outs.length, 2, "routes and paths are capped apart");
+  assert.ok(query.indexOf("relation") < query.indexOf("way["));
+  assert.ok(query.includes("path|footway|bridleway|track|cycleway"));
 });

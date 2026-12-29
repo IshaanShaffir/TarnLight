@@ -137,40 +137,74 @@ function blur(source: Float32Array, grid: number, reach: number) {
 }
 
 /** Puffy noise that repeats without a seam, for the clouds. */
+let cloudData: Uint8Array | null = null;
 function cloudShape() {
   const N = 48;
   const random = (x: number, y: number, z: number, salt: number) => {
     const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + salt * 19.19) * 43758;
     return s - Math.floor(s);
   };
-  const data = new Uint8Array(N ** 3);
+  const scatter = (cells: number) => {
+    const points = new Float64Array(cells ** 3 * 3);
+    for (let i = 0; i < cells; i++)
+      for (let j = 0; j < cells; j++)
+        for (let k = 0; k < cells; k++)
+          for (let salt = 1; salt <= 3; salt++)
+            points[((i * cells + j) * cells + k) * 3 + salt - 1] = random(
+              i,
+              j,
+              k,
+              salt,
+            );
+    return points;
+  };
   const wrap = (n: number, cells: number) => ((n % cells) + cells) % cells;
   /** Distance to the nearest of a scatter of points, turned inside out. */
-  const puffs = (x: number, y: number, z: number, cells: number) => {
-    const [px, py, pz] = [x * cells, y * cells, z * cells];
-    const [ix, iy, iz] = [Math.floor(px), Math.floor(py), Math.floor(pz)];
+  const puffs = (
+    x: number,
+    y: number,
+    z: number,
+    cells: number,
+    points: Float64Array,
+  ) => {
+    const px = x * cells;
+    const py = y * cells;
+    const pz = z * cells;
+    const ix = Math.floor(px);
+    const iy = Math.floor(py);
+    const iz = Math.floor(pz);
     let nearest = 1;
-    for (let i = ix - 1; i <= ix + 1; i++)
-      for (let j = iy - 1; j <= iy + 1; j++)
+    for (let i = ix - 1; i <= ix + 1; i++) {
+      const wi = wrap(i, cells);
+      for (let j = iy - 1; j <= iy + 1; j++) {
+        const wj = wrap(j, cells);
         for (let k = iz - 1; k <= iz + 1; k++) {
-          const c = [wrap(i, cells), wrap(j, cells), wrap(k, cells)] as const;
+          const o = ((wi * cells + wj) * cells + wrap(k, cells)) * 3;
           const d =
-            (i + random(...c, 1) - px) ** 2 +
-            (j + random(...c, 2) - py) ** 2 +
-            (k + random(...c, 3) - pz) ** 2;
+            (i + points[o] - px) ** 2 +
+            (j + points[o + 1] - py) ** 2 +
+            (k + points[o + 2] - pz) ** 2;
           if (d < nearest) nearest = d;
         }
+      }
+    }
     return 1 - Math.sqrt(nearest);
   };
-  let i = 0;
-  for (let z = 0; z < N; z++)
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        const at = [x / N, y / N, z / N] as const;
-        const v = puffs(...at, 3) * 0.62 + puffs(...at, 7) * 0.38;
-        data[i++] = clamp((v - 0.12) / 0.62, 0, 1) * 255;
-      }
-  const texture = new Data3DTexture(data, N, N, N);
+  if (!cloudData) {
+    const coarse = scatter(3);
+    const fine = scatter(7);
+    cloudData = new Uint8Array(N ** 3);
+    let i = 0;
+    for (let z = 0; z < N; z++)
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const v =
+            puffs(x / N, y / N, z / N, 3, coarse) * 0.62 +
+            puffs(x / N, y / N, z / N, 7, fine) * 0.38;
+          cloudData[i++] = clamp((v - 0.12) / 0.62, 0, 1) * 255;
+        }
+  }
+  const texture = new Data3DTexture(cloudData, N, N, N);
   texture.format = RedFormat;
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
@@ -183,8 +217,22 @@ function cloudShape() {
 }
 
 /** Layered noise that repeats every 32 steps, for texture on the ground. */
+let speckleData: Uint8Array | null = null;
 function speckle() {
   const N = 512;
+  speckleData ??= speckleNoise(N);
+  const texture = new DataTexture(speckleData, N, N, RedFormat);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function speckleNoise(N: number) {
   const total = new Float32Array(N * N);
   let weight = 0.5;
   for (const cells of [32, 64, 128, 256]) {
@@ -208,20 +256,7 @@ function speckle() {
     }
     weight /= 2;
   }
-  const texture = new DataTexture(
-    Uint8Array.from(total, (v) => v * 255),
-    N,
-    N,
-    RedFormat,
-  );
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+  return Uint8Array.from(total, (v) => v * 255);
 }
 
 /** A living view of one trail. Give it weather and a time; it does the rest. */

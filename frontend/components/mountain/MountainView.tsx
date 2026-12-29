@@ -30,6 +30,16 @@ interface Props {
   following: boolean;
 }
 
+let loading: Promise<typeof import("./scene")> | null = null;
+/** The 3D code is large, so it starts downloading while the trail loads. */
+export function loadScene() {
+  loading ??= import("./scene").catch((error) => {
+    loading = null;
+    throw error;
+  });
+  return loading;
+}
+
 /** Hands React's state to the 3D scene, which lives outside of it. */
 export function MountainView(props: Props) {
   const {
@@ -52,7 +62,7 @@ export function MountainView(props: Props) {
 
   useEffect(() => {
     let stale = false;
-    import("./scene")
+    loadScene()
       .then(({ Mountain }) => {
         if (stale || !canvas.current) return;
         mountain.current = new Mountain(canvas.current, {

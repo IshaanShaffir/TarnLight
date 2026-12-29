@@ -6,7 +6,11 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { DayTrack } from "@/components/mountain/DayTrack";
-import { MountainView, type Tag } from "@/components/mountain/MountainView";
+import {
+  loadScene,
+  MountainView,
+  type Tag,
+} from "@/components/mountain/MountainView";
 import type { Weather } from "@/components/mountain/scene";
 import { UnitToggle } from "@/components/UnitToggle";
 import { moonPhase, moonPosition, skyAt, sunPosition } from "@/lib/sky";
@@ -162,6 +166,10 @@ export default function TrailPage() {
     if (heading.current) measure.observe(heading.current);
     if (controls.current) measure.observe(controls.current);
     return () => measure.disconnect();
+  }, []);
+
+  useEffect(() => {
+    loadScene().catch(() => null);
   }, []);
 
   const lasting = { staleTime: Number.POSITIVE_INFINITY, retry: 1 };
