@@ -302,5 +302,6 @@ test("near spellings show only when nothing matches", async () => {
     },
   });
   const found = await searchTrails("spectrum lake");
-  assert.deepEqual(found.map((r) => r.name), ["Specht"]);
+  const names = found.map((r) => r.name);
+  assert.deepEqual(names, ["Specht"]);
 });
